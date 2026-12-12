@@ -65,5 +65,18 @@ public interface PageQueries {
      */
     byte[] preview(Actor actor, DocumentId id, int pageIndex);
 
+    /** Smallest and largest long side, in pixels, a preview may be rendered at. */
+    int MIN_PREVIEW_SIDE = 64;
+    int MAX_PREVIEW_SIDE = 2048;
+
+    /**
+     * A JPEG of one page whose long side is {@code longSide} pixels, for example a larger one for a model that reads
+     * the page.
+     *
+     * @throws dev.aegis.shared.NotFoundException with resource {@code page} for a page the document does not have
+     * @throws IllegalArgumentException for a size outside {@link #MIN_PREVIEW_SIDE} and {@link #MAX_PREVIEW_SIDE}
+     */
+    byte[] preview(Actor actor, DocumentId id, int pageIndex, int longSide);
+
     DerivationsView derivations(Actor actor, DocumentId id);
 }

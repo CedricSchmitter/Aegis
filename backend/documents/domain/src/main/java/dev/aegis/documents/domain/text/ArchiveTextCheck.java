@@ -127,13 +127,19 @@ public record ArchiveTextCheck(DocumentId documentId, int paperlessDocumentId, I
 
     /** The amount of recognized text, or empty while no attempt succeeded. */
     public Optional<Amount> amount() {
-        if (recognizedCharacters == null) {
-            return Optional.empty();
+        return recognizedCharacters == null ? Optional.empty() : Optional.of(amountOf(recognizedCharacters));
+    }
+
+    /** How much text {@code text} holds, by the same measure as a stored check. */
+    public static Amount amountOf(String text) {
+        return amountOf(countRecognized(text));
+    }
+
+    private static Amount amountOf(int recognized) {
+        if (recognized == 0) {
+            return Amount.NONE;
         }
-        if (recognizedCharacters == 0) {
-            return Optional.of(Amount.NONE);
-        }
-        return Optional.of(recognizedCharacters < LITTLE_TEXT_BELOW ? Amount.LITTLE : Amount.RECOGNIZED);
+        return recognized < LITTLE_TEXT_BELOW ? Amount.LITTLE : Amount.RECOGNIZED;
     }
 
     /**

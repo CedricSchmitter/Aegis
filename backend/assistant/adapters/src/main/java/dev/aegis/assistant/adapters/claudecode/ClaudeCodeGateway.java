@@ -111,10 +111,13 @@ public class ClaudeCodeGateway implements ModelGateway {
         StringBuilder prompt = new StringBuilder();
         for (ModelMessage message : messages) {
             for (ContentPart part : message.parts()) {
+                if (!(part instanceof ContentPart.Text text)) {
+                    continue;
+                }
                 if (!prompt.isEmpty()) {
                     prompt.append("\n\n");
                 }
-                prompt.append(((ContentPart.Text) part).text());
+                prompt.append(text.text());
             }
         }
         return prompt.toString();

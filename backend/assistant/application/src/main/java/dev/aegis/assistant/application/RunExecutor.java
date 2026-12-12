@@ -154,9 +154,11 @@ public class RunExecutor {
                         "no price is configured for model " + run.model().model()));
         List<ToolSpec> offered = offeredTools(handler);
         Set<String> offeredNames = new LinkedHashSet<>(offered.stream().map(ToolSpec::name).toList());
-        PreparedRun prepared = handler.prepare(run);
+        boolean images = gateway.supportsImages();
+        PreparedRun prepared = handler.prepare(run, images);
         String system = prepared.system() + "\n\n" + UntrustedContent.SYSTEM_RULES;
-        List<ModelMessage> conversation = new ArrayList<>(prepared.messages());
+        List<ModelMessage> conversation = new ArrayList<>(images ? prepared.messages()
+                : prepared.messages().stream().map(ModelMessage::withoutImages).toList());
         Set<String> incompleteRetrieval = new LinkedHashSet<>();
         while (true) {
             long estimate = TokenEstimate.inputTokens(system, conversation, offered, prepared.outputSchema());

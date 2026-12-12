@@ -32,10 +32,24 @@ public record ModelMessage(Role role, List<ContentPart> parts, Object providerEc
         for (ContentPart part : parts) {
             total += switch (part) {
                 case ContentPart.Text text -> text.text().length();
+                case ContentPart.Image image -> 0;
                 case ContentPart.ToolCall call -> call.name().length() + call.input().toString().length();
                 case ContentPart.ToolResult result -> result.content().length();
             };
         }
         return total;
+    }
+
+    public int images() {
+        return (int) parts.stream().filter(ContentPart.Image.class::isInstance).count();
+    }
+
+    /** The same turn without images, for a model that cannot see them. */
+    public ModelMessage withoutImages() {
+        if (images() == 0) {
+            return this;
+        }
+        return new ModelMessage(role, parts.stream().filter(part -> !(part instanceof ContentPart.Image)).toList(),
+                providerEcho);
     }
 }

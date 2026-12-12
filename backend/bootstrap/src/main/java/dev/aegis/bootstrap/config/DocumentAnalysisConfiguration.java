@@ -23,6 +23,7 @@ import dev.aegis.documents.application.DocumentAnalysisService;
 import dev.aegis.documents.application.DocumentHistoryRecorder;
 import dev.aegis.documents.application.DocumentPresenter;
 import dev.aegis.documents.application.api.AutomaticClassification;
+import dev.aegis.documents.application.api.PageQueries;
 import dev.aegis.documents.application.api.BulkAnalysisCommands;
 import dev.aegis.documents.application.api.BulkAnalysisQueries;
 import dev.aegis.documents.application.api.DocumentAnalysisCommands;
@@ -212,7 +213,8 @@ public class DocumentAnalysisConfiguration {
     }
 
     @Bean
-    WorkloadHandler documentClassificationHandler(AutomaticClassification documents, MemberDirectory members) {
-        return new DocumentClassificationHandler(documents, members);
+    WorkloadHandler documentClassificationHandler(AutomaticClassification documents, MemberDirectory members,
+            PageQueries pages) {
+        return new DocumentClassificationHandler(documents, members, pages);
     }
 }

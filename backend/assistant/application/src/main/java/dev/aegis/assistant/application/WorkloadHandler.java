@@ -25,6 +25,15 @@ public interface WorkloadHandler {
     PreparedRun prepare(RunContext run);
 
     /**
+     * Prepares the run for a model that can or cannot see images. A handler that adds {@link
+     * dev.aegis.assistant.application.ports.ContentPart.Image} parts overrides this; the executor removes images for
+     * a model without vision anyway.
+     */
+    default PreparedRun prepare(RunContext run, boolean imagesSupported) {
+        return prepare(run);
+    }
+
+    /**
      * Validates the final answer.
      *
      * @throws InvalidModelOutputException when the answer does not satisfy the workload contract

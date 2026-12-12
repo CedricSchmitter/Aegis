@@ -54,6 +54,7 @@ import dev.aegis.documents.domain.history.DocumentAction;
 import dev.aegis.documents.domain.history.DocumentSnapshot;
 import dev.aegis.documents.domain.naming.FriendlyFilename;
 import dev.aegis.documents.domain.placement.PlacementTarget;
+import dev.aegis.documents.domain.text.ArchiveTextCheck;
 import dev.aegis.shared.Actor;
 import dev.aegis.shared.ChangeActor;
 import dev.aegis.shared.DocumentId;
@@ -461,7 +462,7 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
                 document.originalFilename(), shown, truncated, vocabulary, folders, currentFolder,
                 classification.labels(), Subjects.toViews(document.subjects()),
                 OrganizationCatalogs.folders(tree, loaded, catalog.documentsPerLabelAndCategory(Facet.ORGANIZATION)),
-                OrganizationCatalogs.similar(loaded, shown));
+                OrganizationCatalogs.similar(loaded, shown), ArchiveTextCheck.amountOf(text).name());
     }
 
     @Override

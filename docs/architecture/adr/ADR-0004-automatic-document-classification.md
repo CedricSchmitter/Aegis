@@ -88,6 +88,14 @@ document without any effective label (for example an unreadable scan) until a me
   untrusted framing; the system prompt tells the model to use such a label id instead of a new name. The prefix
   (vocabulary, persons, folder tree, organization folders) is built in a deterministic order and stays cacheable;
   everything document-specific comes after it.
+- **Page previews (issue #183).** When the archive text holds no or little text (`NONE` or `LITTLE`, the measure of
+  the archive text check) and the provider's gateway reports `supportsImages()` (the Anthropic API does, the
+  subscription CLI does not), the message carries JPEG previews of the first two pages (long side 1,200 pixels, at
+  most 1 MB each and 1.5 MB together) after a note that they are as untrusted as the text. The executor removes
+  images for any gateway without vision, and counts each image in its cost estimate
+  ([ADR-0027](ADR-0027-household-cost-limits-per-workload.md)). A page that cannot be rendered is left out and the run
+  classifies by the text. Quotes read from an image are not in the OCR text, so they never pass the evidence check:
+  what the model reads from a page stays a suggestion, and `NO_TEXT` still blocks every automatic value.
 - The effect key is `document-classification:<id>:g<generation>`. The completion transaction checks that the
   classification version and the generation are unchanged (`sourcesCurrent`), claims the effect in the ledger and
   applies the assessment through `AutomaticClassification.apply`, which refuses a stale generation or

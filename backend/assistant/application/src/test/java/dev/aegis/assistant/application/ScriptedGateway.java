@@ -31,6 +31,7 @@ class ScriptedGateway implements ModelGateway {
     boolean configured = true;
     String credentialRevision = "initial";
     Set<MemberId> allowed;
+    boolean images;
 
     ScriptedGateway() {
         this(PROVIDER);
@@ -53,6 +54,11 @@ class ScriptedGateway implements ModelGateway {
     @Override
     public String credentialRevision() {
         return configured ? credentialRevision : "not-configured";
+    }
+
+    @Override
+    public boolean supportsImages() {
+        return images;
     }
 
     @Override

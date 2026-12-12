@@ -65,6 +65,25 @@ class RunExecutorTest {
     }
 
     @Test
+    void imagesReachOnlyAModelThatSeesThemAndCountInTheCostEstimate() {
+        kit.workload.withImage = true;
+        kit.gateway.answer(json(Map.of("label", "invoice")));
+        execute(new RunId(kit.classify("doc-a", 1, "Scan ohne Text", false).id()));
+
+        assertThat(kit.workload.imagesOffered).containsExactly(false);
+        assertThat(kit.gateway.requests.getFirst().messages()).allSatisfy(message ->
+                assertThat(message.parts()).noneMatch(ContentPart.Image.class::isInstance));
+
+        kit.gateway.images = true;
+        kit.gateway.answer(json(Map.of("label", "invoice")));
+        execute(new RunId(kit.classify("doc-b", 1, "Scan ohne Text", false).id()));
+
+        assertThat(kit.workload.imagesOffered).containsExactly(false, true);
+        assertThat(kit.gateway.requests.get(1).messages().getFirst().parts())
+                .filteredOn(ContentPart.Image.class::isInstance).hasSize(1);
+    }
+
+    @Test
     void modelSeesOnlyGrantedToolsAndToolsRunAsTheRequestingMember() {
         kit.gateway.answer(toolCalls(call("c1", "lookup", Map.of("name", "Telekom"))))
                 .answer(json(Map.of("label", "invoice")));

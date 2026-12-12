@@ -32,6 +32,14 @@ public interface ModelGateway {
     }
 
     /**
+     * Whether the provider's models accept {@link ContentPart.Image} parts. A gateway without vision keeps the
+     * text-only behavior: the executor removes images before calling it.
+     */
+    default boolean supportsImages() {
+        return false;
+    }
+
+    /**
      * Performs one model call.
      *
      * @throws ModelCallException with a failure category for every provider or transport failure

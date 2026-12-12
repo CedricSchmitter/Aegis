@@ -54,5 +54,8 @@ use the new limit at once.
   controls stay authoritative (no auto-reload).
 - Stored limits in another currency than the configured one are ignored, so a currency change falls back to the
   defaults instead of mixing currencies.
+- Page previews that the classifier sends for documents without text (issue #183) count in the estimate before each
+  call at 2,000 input tokens per image, so the session and daily limits apply to them like to text; a call they would
+  make too expensive is refused before it is made.
 - Raising a daily limit does not wake runs already waiting for the next budget day; cancelling and retrying such a run
   starts it under the new limit.

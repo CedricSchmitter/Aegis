@@ -77,9 +77,17 @@ public class PageQueryService implements PageQueries {
 
     @Override
     public byte[] preview(Actor actor, DocumentId id, int pageIndex) {
+        return preview(actor, id, pageIndex, settings.previewLongSide());
+    }
+
+    @Override
+    public byte[] preview(Actor actor, DocumentId id, int pageIndex, int size) {
+        if (size < MIN_PREVIEW_SIDE || size > MAX_PREVIEW_SIDE) {
+            throw new IllegalArgumentException("a preview's long side must be between " + MIN_PREVIEW_SIDE + " and "
+                    + MAX_PREVIEW_SIDE + " pixels");
+        }
         access.requireMember(actor);
         Document document = load(id);
-        int size = settings.previewLongSide();
         try {
             PageSources.Source source = sources.resolve(document);
             if (pageIndex < 0 || pageIndex >= sources.inspect(source).pageCount()) {
