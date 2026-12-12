@@ -526,7 +526,10 @@ class DocumentClassificationIT extends PostgresIT {
         }
         assertThat(lisa.postJson("/api/documents/analysis", "{\"documentIds\":[" + String.join(",", tooMany)
                 + "]}").status()).isEqualTo(400);
-        model.answer(request -> json(answer(invoice, List.of())));
+        Map<String, Object> unsure = answer(invoice, List.of());
+        // Below the creation threshold of ADR-0004 the new name stays a suggestion for a member to accept.
+        unsure.put("correspondent", claim(null, invoice.alias(), 0.88, invoice.alias()));
+        model.answer(request -> json(unsure));
         JsonNode bulk = lisa.json(lisa.postJson("/api/documents/analysis", "{\"documentIds\":[\"" + id + "\"]}"));
         assertThat(bulk.path("requested").get(0).asText()).isEqualTo(id);
         JsonNode review = awaitAnalysis(lisa, id, "NEEDS_REVIEW");

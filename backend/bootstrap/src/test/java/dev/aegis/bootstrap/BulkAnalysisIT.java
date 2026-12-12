@@ -188,8 +188,8 @@ class BulkAnalysisIT extends PostgresIT {
 
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        // The first answer is doubtful, so its values stay suggestions for a member.
-        model.answer(held(entered, release, json(answer(marker, List.of("POOR_OCR")))));
+        // The first answer contradicts itself, a blocking flag, so its values stay suggestions for a member.
+        model.answer(held(entered, release, json(answer(marker, List.of("CONFLICTING_INFORMATION")))));
         model.otherwise(request -> json(answer(marker, List.of())));
         ApiClient.Response started = lisa.postJson("/api/documents/bulk-analyses", "{\"scope\":" + scope(folderId)
                 + ",\"expectedDocuments\":5}");
