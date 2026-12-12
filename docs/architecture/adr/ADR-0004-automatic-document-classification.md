@@ -71,9 +71,10 @@ document without any effective label (for example an unreadable scan) until a me
 - The workload handler `DocumentClassificationHandler` (assistant context, `DOCUMENT_CLASSIFICATION`) makes one
   structured model call without tools. Sources are the classification version and the analysis generation of
   the document; `prepare` stops before any model call when the classification already changed.
-- The prompt lists the active vocabulary (ids, facets, built-in keys or names, aliases), the active members'
-  display names and ids, the document's current labels and the archive's OCR text (at most
-  `aegis.documents.analysis.max-text-chars`, default 20,000, cut visibly). Title, upload filename and text are
+- The prompt lists the active vocabulary (ids, facets, built-in keys or names, aliases), the active persons'
+  ids, display names and further names ([ADR-0017](ADR-0017-persons-and-the-assistant-account.md), decision 7),
+  the document's current labels and the archive's OCR text (at most `aegis.documents.analysis.max-text-chars`,
+  default 20,000, cut visibly). Title, upload filename and text are
   framed with `UntrustedContent`; the system prompt tells the model to report instructions aimed at an AI as the
   `EMBEDDED_INSTRUCTIONS` flag and to classify by content. The model cannot write anything: its answer only feeds
   `AutomaticClassification.assess` and `apply`.
@@ -103,7 +104,7 @@ evidenced values and keeps a suggestion only where a member's judgment adds some
 | Unknown topic | never created automatically | new-name suggestion as above |
 | Title | a filename-derived title is still unchanged when the result is applied, and no blocking flag is set; applied at most once | suggestion; a title a member chose or a title generated earlier is never replaced |
 | Issue date | its quote is document text and spells out that date (German or English notations), not in the future beyond one year and not before 1900 | `UNVERIFIED`, `CONFLICTING` or `UNKNOWN`; never used in names |
-| Subject (house or person) | the quote is verified in the text, the confidence is at least 0.85, no blocking flag is set, and the quote names the subject: the person's display name as whole words, or one of the configured house addresses (`aegis.documents.analysis.house-addresses`, empty by default) | suggestion with quote; accepting adds the subject |
+| Subject (house or person) | the quote is verified in the text, the confidence is at least 0.85, no blocking flag is set, and the quote names the subject: the person's display name or one of their further names as whole words, or one of the configured house addresses (`aegis.documents.analysis.house-addresses`, empty by default) | suggestion with quote; accepting adds the subject |
 
 **Similar names.** Two names are similar when they are equal after removing case, diacritics and punctuation, when
 the words of one appear in order in the other ("Telekom" and "Telekom Deutschland GmbH"), when one compact form

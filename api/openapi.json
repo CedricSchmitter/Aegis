@@ -2117,6 +2117,18 @@
         "required" : [ "consecutiveFailures", "intervalSeconds", "name", "state" ],
         "type" : "object"
       },
+      "KnownNamesRequest" : {
+        "properties" : {
+          "names" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "names" ],
+        "type" : "object"
+      },
       "LabelChipDto" : {
         "properties" : {
           "builtinKey" : {
@@ -2272,6 +2284,12 @@
             "enum" : [ "PERSON", "ASSISTANT" ],
             "type" : "string"
           },
+          "knownNames" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "locale" : {
             "enum" : [ "DE", "EN" ],
             "type" : "string"
@@ -2280,7 +2298,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "displayName", "id", "kind", "locale", "username" ],
+        "required" : [ "displayName", "id", "kind", "knownNames", "locale", "username" ],
         "type" : "object"
       },
       "MergeRequest" : {
@@ -6940,6 +6958,35 @@
           }
         },
         "summary" : "Change the preferred product locale of the current member",
+        "tags" : [ "members" ]
+      }
+    },
+    "/api/members/me/names" : {
+      "put" : {
+        "operationId" : "changeKnownNames",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/KnownNamesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Replace the further names documents use for the current member",
         "tags" : [ "members" ]
       }
     },

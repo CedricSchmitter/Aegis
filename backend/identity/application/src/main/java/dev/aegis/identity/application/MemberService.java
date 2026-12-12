@@ -79,6 +79,9 @@ public class MemberService implements MemberDirectory, MemberCredentialsQuery, P
         if (command.appearance() != null) {
             member.changeAppearance(toDomain(command.appearance()));
         }
+        if (command.knownNames() != null) {
+            member.replaceKnownNames(command.knownNames());
+        }
         members.save(member);
         return ProvisioningOutcome.CREATED;
     }
@@ -140,6 +143,15 @@ public class MemberService implements MemberDirectory, MemberCredentialsQuery, P
         members.save(member);
     }
 
+    @Override
+    public MemberSummary changeKnownNames(Actor actor, List<String> names) {
+        access.requireMember(actor);
+        Member member = load(actor.memberId());
+        member.replaceKnownNames(names);
+        members.save(member);
+        return summarize(member);
+    }
+
     private Member load(MemberId id) {
         return members.findById(id).orElseThrow(() -> new NotFoundException("member", id.toString()));
     }
@@ -148,7 +160,7 @@ public class MemberService implements MemberDirectory, MemberCredentialsQuery, P
         return new MemberSummary(member.id(), member.username().value(), member.displayName(), member.locale(),
                 member.isActive(), dev.aegis.identity.application.api.MemberKind.valueOf(member.kind().name()),
                 new MemberAppearance(MemberAppearance.Palette.valueOf(member.appearance().palette().name()),
-                        member.appearance().effects()));
+                        member.appearance().effects()), member.knownNames());
     }
 
     private static Appearance toDomain(MemberAppearance appearance) {

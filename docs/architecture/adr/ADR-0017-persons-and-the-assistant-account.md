@@ -2,6 +2,7 @@
 
 Status: accepted and implemented for issue #83 (findings F1 and F2). Date: 2026-09-25. Changes the subject values
 of [ADR-0002](ADR-0002-document-tree-and-labels.md) and adds a documents port backed by the identity contract.
+Amended for issue #183: members may record further names (decision 7).
 
 ## Context
 
@@ -64,6 +65,16 @@ assistant later; but never offer it as a document subject, in the subject filter
    suggestions exactly like the startup migration, using the persons of the restoring household; members of an
    older export restore as persons unless the installation designates them. The restore drill passes the exported
    kind and the installation's `AEGIS_ASSISTANT_MEMBERS` to its isolated stack.
+7. **Further names (issue #183).** Letters name a person by a full name, a maiden name or a spelling that differs
+   from the display name. Each member may keep an ordered list of up to 10 further names (80 characters each) in
+   the settings (`PUT /api/members/me/names`); only the member changes their own list. The `Member` aggregate trims
+   and collapses whitespace, drops blanks, duplicates (ignoring case) and the display name itself. The list is
+   stored in the identity table `member_known_names` (Flyway `identity` V1_4), carried on `MemberSummary` and
+   `MemberDto`, and exported from schema 12 on (older exports restore with no further names). `HouseholdPersons`
+   gives the documents context each active person's display name followed by these names; the classifier prompt
+   lists them, and a subject is applied automatically only when its quote contains one of them as whole words
+   ([ADR-0004](ADR-0004-automatic-document-classification.md#application-policy)). The names are household
+   knowledge like the display name, not credentials, and never grant access.
 
 ## Consequences
 

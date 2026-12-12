@@ -255,7 +255,11 @@ public class UseCaseConfiguration {
     HouseholdPersons householdPersons(MemberDirectory members) {
         Actor process = Actor.householdProcess("document-subjects");
         return () -> members.listMembers(process).stream().filter(member -> member.active() && member.isPerson())
-                .map(member -> new HouseholdPersons.Person(member.id(), List.of(member.displayName()))).toList();
+                .map(member -> {
+                    List<String> names = new ArrayList<>(List.of(member.displayName()));
+                    names.addAll(member.knownNames());
+                    return new HouseholdPersons.Person(member.id(), names);
+                }).toList();
     }
 
     /** Replaces the retired "both" subject once at startup, in one transaction (ADR-0017). */

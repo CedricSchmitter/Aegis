@@ -1017,6 +1017,17 @@
     }
   },
   "settings": {
+    "knownNames": {
+      "title": "Weitere Namen",
+      "hint": "Wie Briefe dich außer „{{name}}“ noch nennen, etwa mit vollem Namen oder Geburtsnamen. Die automatische Einordnung erkennt dich daran und ordnet Dokumente dir zu. Die Namen geben keine Rechte.",
+      "empty": "Noch keine weiteren Namen.",
+      "add": "Name hinzufügen",
+      "placeholder": "z. B. Vorname Geburtsname",
+      "addButton": "Hinzufügen",
+      "remove": "„{{name}}“ entfernen",
+      "removeShort": "Entfernen",
+      "saved": "Die Namen wurden gespeichert."
+    },
     "title": "Einstellungen",
     "signedInLabel": "Angemeldet als",
     "username": "Benutzername",

@@ -82,7 +82,9 @@ public class DocumentClassificationHandler implements WorkloadHandler {
             - shortTopic: one to three words in the language of the document for a filename, for example \
             "Internet" or "Kfz-Versicherung", without numbers or identifiers.
             - subjects: only when the text clearly concerns the house (HOUSE) or a listed person (MEMBER with that \
-            memberId), each with a quote. When it concerns several listed persons, name each of them.
+            memberId), each with a quote. A person may appear under the display name or one of the further names \
+            listed for them, such as a full or birth name; quote the text that names the person. When it concerns \
+            several listed persons, name each of them.
             - confidence is your own estimate between 0 and 1.
             - flags: POOR_OCR when the text is garbled or clearly incomplete; NO_TEXT when there is essentially no \
             text; CONFLICTING_INFORMATION when the document contradicts itself about issuer, type or dates; \
@@ -151,9 +153,12 @@ public class DocumentClassificationHandler implements WorkloadHandler {
             }
             text.append('\n');
         }
-        text.append("\nHousehold persons (memberId | display name):\n");
+        text.append("\nHousehold persons (memberId | display name | further names):\n");
         household.forEach(member -> text.append("- ").append(member.id()).append(" | ")
-                .append(oneLine(member.displayName())).append('\n'));
+                .append(oneLine(member.displayName())).append(" | ")
+                .append(member.knownNames().isEmpty() ? "-" : String.join(", ",
+                        member.knownNames().stream().map(DocumentClassificationHandler::oneLine).toList()))
+                .append('\n'));
         text.append(folders(input));
         List<String> current = input.labels().stream().filter(chip -> !"REJECTED".equals(chip.reviewState()))
                 .map(DocumentClassificationHandler::chip).toList();

@@ -1451,6 +1451,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/members/me/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace the further names documents use for the current member */
+        put: operations["changeKnownNames"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/me/password": {
         parameters: {
             query?: never;
@@ -2813,6 +2830,9 @@ export interface components {
             /** @enum {string} */
             state: "OK" | "FAILING" | "STALE" | "PENDING" | "NOT_SCHEDULED" | "UNKNOWN";
         };
+        KnownNamesRequest: {
+            names: string[];
+        };
         LabelChipDto: {
             builtinKey?: string | null;
             /** Format: double */
@@ -2869,6 +2889,7 @@ export interface components {
             id: string;
             /** @enum {string} */
             kind: "PERSON" | "ASSISTANT";
+            knownNames: string[];
             /** @enum {string} */
             locale: "DE" | "EN";
             username: string;
@@ -5692,6 +5713,30 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LocaleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MemberDto"];
+                };
+            };
+        };
+    };
+    changeKnownNames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnownNamesRequest"];
             };
         };
         responses: {

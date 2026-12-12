@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ApiError, api } from "../api/client";
 import { useSession } from "../auth/SessionContext";
+import { KnownNamesSettings } from "../components/KnownNamesSettings";
 import { LanguageSwitch } from "../components/LanguageSwitch";
 import { NotificationSettings } from "../components/NotificationSettings";
 import { BigTitle, ErrorBox, InfoBox } from "../components/common";
@@ -190,6 +191,7 @@ export function SettingsPage() {
       </BigTitle>
       <Places />
       <AppearanceSettings />
+      <KnownNamesSettings />
       <NotificationSettings />
       <section aria-labelledby="account" className="flex flex-col">
         <h2 id="account" className="ui-sec mb-2">

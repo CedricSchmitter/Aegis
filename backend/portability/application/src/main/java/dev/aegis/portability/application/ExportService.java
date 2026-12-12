@@ -304,7 +304,7 @@ public class ExportService implements CreateExport, RefreshExport, ExportQueries
 
         List<MemberEntry> memberEntries = memberList.stream().map(m -> new MemberEntry(m.id().toString(),
                 m.username(), m.displayName(), m.locale().name(), m.active(), m.kind().name(),
-                m.appearance().palette().name(), m.appearance().effects())).toList();
+                m.appearance().palette().name(), m.appearance().effects(), m.knownNames())).toList();
         List<LabelEntry> labelEntries = catalog.labels().stream().map(label -> new LabelEntry(
                 label.id().toString(), label.facet(), label.builtinKey(), label.name(), label.displayName(),
                 label.aliases(), label.status(),

@@ -71,6 +71,10 @@ A restore reinstates the ranges once all documents are back; a range whose sourc
 source and the report warns about it. The page-edit operations themselves stay in the database backup only. Older
 generations restore without page origins.
 
+Since export schema 12 ([ADR-0017](../architecture/adr/ADR-0017-persons-and-the-assistant-account.md)) each member
+entry also carries `knownNames`, the further names documents use for the member. A restore gives a member it has to
+create those names; a member who already exists keeps their own. Older generations restore without further names.
+
 ## Isolated restore drill (implemented, synthetic data only)
 
 ```bash

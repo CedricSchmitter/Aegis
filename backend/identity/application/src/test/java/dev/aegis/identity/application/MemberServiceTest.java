@@ -22,6 +22,7 @@ import dev.aegis.shared.ProductLocale;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -148,6 +149,33 @@ class MemberServiceTest {
                 new MemberAppearance(Palette.CORPO, true))).isInstanceOf(NotAuthorizedException.class);
         assertThatThrownBy(() -> service.changeAppearance(anna, null)).isInstanceOf(InvalidInputException.class);
         assertThat(service.currentMember(anna).appearance()).isEqualTo(MemberAppearance.DEFAULT);
+    }
+
+    @Test
+    void furtherNamesBelongToTheActingMemberAndAreListedInTheDirectory() {
+        service.ensureMember(new ProvisionMemberCommand("anna", "Anna", "initial-password", ProductLocale.DE));
+        service.ensureMember(new ProvisionMemberCommand("ben", "Ben", "initial-password", ProductLocale.EN));
+        Actor anna = new Actor(service.findCredentials("anna").orElseThrow().id());
+        Actor ben = new Actor(service.findCredentials("ben").orElseThrow().id());
+
+        var updated = service.changeKnownNames(anna, List.of("Anna Beispiel", "Anna Muster"));
+
+        assertThat(updated.knownNames()).containsExactly("Anna Beispiel", "Anna Muster");
+        assertThat(service.listMembers(ben)).filteredOn(m -> m.username().equals("anna")).singleElement()
+                .extracting(MemberSummary::knownNames).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
+                .containsExactly("Anna Beispiel", "Anna Muster");
+        assertThat(service.currentMember(ben).knownNames()).isEmpty();
+        assertThatThrownBy(() -> service.changeKnownNames(new Actor(MemberId.random()), List.of("X")))
+                .isInstanceOf(NotAuthorizedException.class);
+    }
+
+    @Test
+    void provisioningKeepsExportedFurtherNames() {
+        service.ensureMember(new ProvisionMemberCommand("carla", "Carla", "initial-password", ProductLocale.EN,
+                null, null, List.of("Carla Beispiel")));
+        Actor carla = new Actor(service.findCredentials("carla").orElseThrow().id());
+
+        assertThat(service.currentMember(carla).knownNames()).containsExactly("Carla Beispiel");
     }
 
     @Test
