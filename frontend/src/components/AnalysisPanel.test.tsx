@@ -104,3 +104,78 @@ describe("analysis panel for an upload by a member without AI", () => {
     });
   });
 });
+
+describe("analysis panel with values the run applied", () => {
+  const applied = {
+    ...document,
+    analysis: {
+      ...document.analysis,
+      state: "CLASSIFIED",
+      flags: ["POOR_OCR"],
+      candidates: [
+        {
+          key: "ORGANIZATION:stadtwerke musterstadt",
+          facet: "ORGANIZATION",
+          name: "Stadtwerke Musterstadt",
+          evidence: "Stadtwerke Musterstadt",
+          confidence: 0.95,
+          decision: "APPLIED",
+          labelId: "l-new",
+          runRef: "ai-run:1",
+          similarLabelId: null,
+        },
+        {
+          key: "ORGANIZATION:telekom deutschland service gmbh",
+          facet: "ORGANIZATION",
+          name: "Telekom Deutschland Service GmbH",
+          evidence: "Telekom Deutschland Service GmbH",
+          confidence: 0.97,
+          decision: "SUGGESTED",
+          labelId: null,
+          runRef: null,
+          similarLabelId: "l-telekom",
+        },
+      ],
+      subjects: [
+        {
+          subject: { kind: "MEMBER", memberId: "m-lisa" },
+          evidence: "Lisa Beispiel",
+          confidence: 0.9,
+          decision: "APPLIED",
+          runRef: "ai-run:1",
+        },
+      ],
+    },
+  } as unknown as DocumentDto;
+  const labels = [{ id: "l-telekom", facet: "ORGANIZATION", name: "Telekom", aliases: [], status: "ACTIVE" }];
+
+  it.each([
+    ["de", "Organisation „Stadtwerke Musterstadt“ neu angelegt und zugeordnet", "Betrifft: Lisa", "Ähnlich wie das vorhandene Label „Telekom“", "Rückgängig"],
+    ["en", "Created and assigned Organization “Stadtwerke Musterstadt”", "Concerns: Lisa", "Similar to the existing label “Telekom”", "Undo"],
+  ])("lists them with their quote and offers one-step undo (%s)", async (language, created, subject, similar, undo) => {
+    await i18n.changeLanguage(language);
+    api.POST.mockResolvedValue({ data: applied, response: new Response(null, { status: 200 }) });
+    render(
+      <AnalysisPanel
+        document={applied}
+        labels={labels as never}
+        onChange={vi.fn()}
+        onError={vi.fn()}
+        onMessage={vi.fn()}
+        reload={vi.fn()}
+      />,
+    );
+
+    const box = screen.getByTestId("analysis-applied");
+    expect(box.textContent).toContain(created);
+    expect(box.textContent).toContain(subject);
+    expect(screen.getByTestId("similar-label").textContent).toBe(similar);
+    fireEvent.click(screen.getAllByText(undo)[1]);
+    await waitFor(() =>
+      expect(api.POST).toHaveBeenCalledWith("/api/documents/{id}/analysis/subjects", {
+        params: { path: { id: "d1" } },
+        body: { subject: { kind: "MEMBER", memberId: "m-lisa" }, accept: false, expectedVersion: 2 },
+      }),
+    );
+  });
+});

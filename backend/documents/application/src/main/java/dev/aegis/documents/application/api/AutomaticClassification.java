@@ -90,7 +90,16 @@ public interface AutomaticClassification {
     record LabelDecision(UUID labelId, String facet, Double confidence, boolean evidenced, boolean apply) {
     }
 
-    record CandidateDecision(String facet, String name, String evidence, Double confidence) {
+    /**
+     * A name the vocabulary does not know. {@code apply} means the policy lets the run create and assign it;
+     * {@code similarLabelId} names an existing label that probably means the same and keeps it a suggestion.
+     */
+    record CandidateDecision(String facet, String name, String evidence, Double confidence, boolean apply,
+            UUID similarLabelId) {
+    }
+
+    /** A subject the model named, with the policy decision whether the run adds it. */
+    record SubjectDecision(String kind, MemberId memberId, Double confidence, String evidence, boolean apply) {
     }
 
     record DateDecision(String value, String evidence, String status) {
@@ -110,7 +119,7 @@ public interface AutomaticClassification {
     /** The policy's verdict on a proposal; applied as a whole by {@link #apply}. */
     record Assessment(DocumentId id, int generation, long classificationVersion, String analyzedTitle, String title,
             List<LabelDecision> labels, UUID correspondentLabelId, DateDecision documentDate, String shortTopic,
-            List<String> flags, List<CandidateDecision> candidates, List<SubjectClaim> subjects,
+            List<String> flags, List<CandidateDecision> candidates, List<SubjectDecision> subjects,
             PlacementDecision placement) {
         public Assessment {
             labels = List.copyOf(labels);

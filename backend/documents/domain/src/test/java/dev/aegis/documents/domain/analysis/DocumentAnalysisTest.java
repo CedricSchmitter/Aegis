@@ -147,4 +147,57 @@ class DocumentAnalysisTest {
         assertThat(analysis.everCompleted()).isFalse();
         assertThat(analysis.snapshot().trigger()).isEqualTo(Trigger.BULK);
     }
+
+    @Test
+    void aSubjectTheRunAddedCanBeRevertedOnceAndIsNotAppliedAgain() {
+        Subject person = Subject.member(lisa);
+        DocumentAnalysis analysis = DocumentAnalysis.none(id);
+        analysis.request(lisa, Trigger.UPLOAD, NOW);
+        analysis.complete(outcome(1, null, null, List.of(), List.of(new SubjectSuggestion(person, 0.9,
+                "Frau Lisa Muster", Decision.APPLIED, null, null, "ai-run:1"))));
+
+        assertThat(analysis.hasPendingSuggestions()).as("an applied subject needs no review").isFalse();
+        assertThat(analysis.openSubject(person)).map(SubjectSuggestion::runRef).contains("ai-run:1");
+
+        SubjectSuggestion reverted = analysis.decideSubject(person, false, lisa, NOW);
+
+        assertThat(reverted.decision()).isEqualTo(Decision.REJECTED);
+        assertThat(analysis.subjectDecided(person)).isTrue();
+        assertThatThrownBy(() -> analysis.decideSubject(person, true, lisa, NOW))
+                .isInstanceOf(InvalidInputException.class);
+
+        analysis.request(lisa, Trigger.MANUAL, NOW);
+        analysis.complete(outcome(2, null, null, List.of(), List.of(new SubjectSuggestion(person, 0.95,
+                "Frau Lisa Muster", Decision.APPLIED, null, null, "ai-run:2"))));
+        assertThat(analysis.subjects()).singleElement().extracting(SubjectSuggestion::decision)
+                .as("the member's revert survives the next run").isEqualTo(Decision.REJECTED);
+    }
+
+    @Test
+    void anOrganizationTheRunCreatedKeepsItsLabelWhenReverted() {
+        LabelId created = LabelId.random();
+        LabelCandidate applied = new LabelCandidate(Facet.ORGANIZATION, "Stadtwerke Musterstadt", "Stadtwerke "
+                + "Musterstadt", 0.95, Decision.APPLIED, created, null, null, "ai-run:1", null);
+        DocumentAnalysis analysis = DocumentAnalysis.none(id);
+        analysis.request(lisa, Trigger.UPLOAD, NOW);
+        analysis.complete(outcome(1, null, null, List.of(applied), List.of()));
+
+        assertThat(analysis.hasPendingSuggestions()).isFalse();
+        assertThat(analysis.appliedCandidate(applied.matchKey())).isPresent();
+
+        LabelCandidate reverted = analysis.decideCandidate(applied.matchKey(), false, null, lisa, NOW);
+
+        assertThat(reverted.decision()).isEqualTo(Decision.REJECTED);
+        assertThat(reverted.labelId()).isEqualTo(created);
+        assertThat(analysis.candidateDecided(applied.matchKey())).isTrue();
+        assertThat(analysis.appliedCandidate(applied.matchKey())).isEmpty();
+    }
+
+    @Test
+    void appliedValuesNeedTheirRun() {
+        assertThatThrownBy(() -> new SubjectSuggestion(Subject.member(lisa), 0.9, "Lisa", Decision.APPLIED, null,
+                null, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new LabelCandidate(Facet.ORGANIZATION, "Neu", "Neu", 0.9, Decision.APPLIED,
+                null, null, null, "ai-run:1", null)).isInstanceOf(IllegalArgumentException.class);
+    }
 }

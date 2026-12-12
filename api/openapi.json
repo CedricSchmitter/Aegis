@@ -719,6 +719,12 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "runRef" : {
+            "type" : [ "string", "null" ]
+          },
+          "similarLabelId" : {
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "decision", "facet", "key", "name" ],
@@ -3345,6 +3351,9 @@
             "type" : "string"
           },
           "evidence" : {
+            "type" : [ "string", "null" ]
+          },
+          "runRef" : {
             "type" : [ "string", "null" ]
           },
           "subject" : {

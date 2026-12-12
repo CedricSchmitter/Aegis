@@ -74,9 +74,10 @@ public class DocumentAnalysisConfiguration {
             @Value("${aegis.documents.analysis.filename-language:DE}") String language,
             @Value("${aegis.documents.analysis.max-text-chars:20000}") int maxTextChars,
             @Value("${aegis.documents.analysis.max-catalog-folders:200}") int maxCatalogFolders,
-            @Value("${aegis.household.zone:Europe/Berlin}") String zone) {
+            @Value("${aegis.household.zone:Europe/Berlin}") String zone,
+            @Value("${aegis.documents.analysis.house-addresses:}") List<String> houseAddresses) {
         return new AnalysisSettings(automatic, BuiltinLabelNames.Language.parse(language), maxTextChars,
-                maxCatalogFolders, ZoneId.of(zone));
+                maxCatalogFolders, ZoneId.of(zone), houseAddresses);
     }
 
     @Bean

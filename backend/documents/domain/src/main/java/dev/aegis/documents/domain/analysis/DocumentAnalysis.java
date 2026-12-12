@@ -30,7 +30,9 @@ import java.util.Set;
  *
  * <p>Invariants: a result is accepted only for the generation that is currently requested, so a late answer of an
  * older run cannot overwrite anything; member decisions (rejected titles, names and subjects, a filename override)
- * survive every later run; the filename override is never touched by a run.
+ * survive every later run; the filename override is never touched by a run. A value a run applied stays marked as
+ * applied with its run until a member keeps or reverts it, and a later run never applies a value that was decided
+ * before.
  */
 public final class DocumentAnalysis {
     public static final int MAX_HISTORY = 10;
@@ -263,16 +265,22 @@ public final class DocumentAnalysis {
         return accept ? title : titleBefore;
     }
 
-    /** Accepts or rejects a new label name; accepting records the created or reused label. */
+    /**
+     * Decides on a new label name. A pending suggestion is accepted (recording the created or reused label) or
+     * rejected; a name the run created and assigned is kept or reverted, and keeps its label for the record.
+     */
     public LabelCandidate decideCandidate(String matchKey, boolean accept, LabelId label, MemberId by, Instant now) {
         for (int i = 0; i < candidates.size(); i++) {
             LabelCandidate candidate = candidates.get(i);
-            if (candidate.matchKey().equals(matchKey) && candidate.decision().pending()) {
-                LabelCandidate decided = candidate.decided(accept ? Decision.ACCEPTED : Decision.REJECTED,
-                        accept ? Objects.requireNonNull(label) : null, by, now);
-                candidates.set(i, decided);
-                return decided;
+            if (!candidate.matchKey().equals(matchKey) || !open(candidate.decision())) {
+                continue;
             }
+            LabelId decidedLabel = candidate.decision() == Decision.APPLIED ? candidate.labelId()
+                    : accept ? Objects.requireNonNull(label) : null;
+            LabelCandidate decided = candidate.decided(accept ? Decision.ACCEPTED : Decision.REJECTED,
+                    decidedLabel, Objects.requireNonNull(by), now);
+            candidates.set(i, decided);
+            return decided;
         }
         throw new InvalidInputException("analysis.candidate.missing", "There is no pending name suggestion");
     }
@@ -281,17 +289,49 @@ public final class DocumentAnalysis {
         return candidates.stream().filter(c -> c.matchKey().equals(matchKey) && c.decision().pending()).findFirst();
     }
 
+    /** A name the run created and assigned that no member has kept or reverted yet. */
+    public Optional<LabelCandidate> appliedCandidate(String matchKey) {
+        return candidates.stream().filter(c -> c.matchKey().equals(matchKey) && c.decision() == Decision.APPLIED)
+                .findFirst();
+    }
+
+    /**
+     * Whether a name was already decided on, by a member or by an earlier run. A later run never applies it again,
+     * so a reverted or rejected name stays that way.
+     */
+    public boolean candidateDecided(String matchKey) {
+        return candidates.stream().anyMatch(c -> c.matchKey().equals(matchKey) && !c.decision().pending());
+    }
+
+    /**
+     * Decides on a subject. A pending suggestion is accepted or rejected; a subject the run added is kept or
+     * reverted.
+     */
     public SubjectSuggestion decideSubject(Subject subject, boolean accept, MemberId by, Instant now) {
         for (int i = 0; i < subjects.size(); i++) {
             SubjectSuggestion suggestion = subjects.get(i);
-            if (suggestion.subject().equals(subject) && suggestion.decision().pending()) {
-                SubjectSuggestion decided = suggestion.decided(accept ? Decision.ACCEPTED : Decision.REJECTED, by,
-                        now);
+            if (suggestion.subject().equals(subject) && open(suggestion.decision())) {
+                SubjectSuggestion decided = suggestion.decided(accept ? Decision.ACCEPTED : Decision.REJECTED,
+                        Objects.requireNonNull(by), now);
                 subjects.set(i, decided);
                 return decided;
             }
         }
         throw new InvalidInputException("analysis.subject.missing", "There is no pending subject suggestion");
+    }
+
+    /** The open decision on {@code subject}: a pending suggestion or a subject the run added. */
+    public Optional<SubjectSuggestion> openSubject(Subject subject) {
+        return subjects.stream().filter(s -> s.subject().equals(subject) && open(s.decision())).findFirst();
+    }
+
+    /** Whether a subject was already decided on, by a member or by an earlier run. */
+    public boolean subjectDecided(Subject subject) {
+        return subjects.stream().anyMatch(s -> s.subject().equals(subject) && !s.decision().pending());
+    }
+
+    private static boolean open(Decision decision) {
+        return decision == Decision.SUGGESTED || decision == Decision.APPLIED;
     }
 
     /** Sets ({@code stem} non-null) or clears the member's filename; runs never change it. */

@@ -41,11 +41,14 @@ import dev.aegis.documents.domain.catalog.Facet;
 import dev.aegis.documents.domain.catalog.Label;
 import dev.aegis.documents.domain.catalog.LabelId;
 import dev.aegis.documents.domain.catalog.LabelRepository;
+import dev.aegis.documents.domain.catalog.LabelSimilarity;
 import dev.aegis.documents.domain.catalog.LabelStatus;
 import dev.aegis.documents.domain.catalog.LabelVocabulary;
+import dev.aegis.documents.domain.classification.AssignmentOrigin;
 import dev.aegis.documents.domain.classification.ClassificationRepository;
 import dev.aegis.documents.domain.classification.DocumentClassification;
 import dev.aegis.documents.domain.classification.LabelRef;
+import dev.aegis.documents.domain.classification.ReviewState;
 import dev.aegis.documents.domain.history.DocumentAction;
 import dev.aegis.documents.domain.history.DocumentSnapshot;
 import dev.aegis.documents.domain.naming.FriendlyFilename;
@@ -302,15 +305,16 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
     public DocumentSummary decideCandidate(Actor actor, DocumentId id, String key, boolean accept,
             long expectedVersion) {
         access.requireMember(actor);
-        // Accepting may create a label, which needs the exclusive catalog lock; take it first instead of upgrading.
-        if (accept) {
-            lock.exclusive();
-        } else {
-            lock.shared();
-        }
+        // Accepting may create a label and reverting may delete one, which needs the exclusive catalog lock; take it
+        // first instead of upgrading.
+        lock.exclusive();
         loadActive(id);
         DocumentAnalysis analysis = loadVersion(id, expectedVersion);
         Instant now = clock.instant();
+        Optional<LabelCandidate> applied = analysis.appliedCandidate(key);
+        if (applied.isPresent()) {
+            return decideAppliedCandidate(actor, id, analysis, applied.get(), accept, now);
+        }
         if (!accept) {
             analysis.decideCandidate(key, false, null, actor.memberId(), now);
             analyses.save(analysis);
@@ -344,6 +348,59 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
         return presenter.summarize(load(id));
     }
 
+    /**
+     * Keeps or reverts an organization the run created and assigned. Keeping confirms the assignment; reverting
+     * removes it and deletes the created label again when nothing else uses it, so one step undoes the run's
+     * creation.
+     */
+    private DocumentSummary decideAppliedCandidate(Actor actor, DocumentId id, DocumentAnalysis analysis,
+            LabelCandidate applied, boolean accept, Instant now) {
+        DocumentSnapshot before = history.snapshot(id);
+        LabelId labelId = applied.labelId();
+        Optional<DocumentClassification> classification = classifications.findById(id)
+                .filter(found -> found.assignment(labelId).map(assignment -> assignment.origin()
+                        == AssignmentOrigin.AUTOMATIC && assignment.state() != ReviewState.REJECTED).orElse(false));
+        if (classification.isPresent()) {
+            if (accept) {
+                classification.get().accept(labelId, actor.memberId(), now);
+            } else {
+                classification.get().reject(labelId, actor.memberId(), now);
+            }
+            classifications.save(classification.get());
+        }
+        analysis.decideCandidate(applied.matchKey(), accept, null, actor.memberId(), now);
+        analyses.save(analysis);
+        if (!accept) {
+            discardIfUnused(labelId);
+        }
+        history.record(before, id, ChangeActor.of(actor), DocumentAction.LABELS_CHANGED);
+        return presenter.summarize(load(id));
+    }
+
+    /** Deletes a label a run created once no document, folder or merged label refers to it any more. */
+    private void discardIfUnused(LabelId labelId) {
+        LabelVocabulary vocabulary = labels.load();
+        Optional<Label> label = vocabulary.find(labelId);
+        if (label.isEmpty() || label.get().isBuiltin()) {
+            return;
+        }
+        boolean redirected = vocabulary.all().stream()
+                .anyMatch(other -> other.mergedInto().map(labelId::equals).orElse(false));
+        boolean mapped = CatalogViews.folderCounts(categories.load()).containsKey(labelId);
+        List<DocumentClassification> assigned = classifications.findByLabel(labelId);
+        boolean used = assigned.stream().anyMatch(found -> found.assignment(labelId)
+                .map(assignment -> assignment.state() != ReviewState.REJECTED).orElse(false));
+        if (redirected || mapped || used) {
+            return;
+        }
+        for (DocumentClassification found : assigned) {
+            if (found.forget(labelId)) {
+                classifications.save(found);
+            }
+        }
+        labels.delete(labelId);
+    }
+
     @Override
     public DocumentSummary decideSubject(Actor actor, DocumentId id, SubjectView subject, boolean accept,
             long expectedVersion) {
@@ -354,10 +411,12 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
         if (accept) {
             SubjectPersons.requirePersons(Set.of(decided), document.subjects(), persons);
         }
+        boolean reverting = !accept && analysis.openSubject(decided)
+                .map(open -> open.decision() == Decision.APPLIED).orElse(false);
         analysis.decideSubject(decided, accept, actor.memberId(), clock.instant());
-        if (accept && !document.subjects().contains(decided)) {
-            Set<Subject> next = new LinkedHashSet<>(document.subjects());
-            next.add(decided);
+        Set<Subject> next = new LinkedHashSet<>(document.subjects());
+        boolean changed = accept ? next.add(decided) : reverting && next.remove(decided);
+        if (changed) {
             document.changeSubjects(next);
             documents.save(document);
         }
@@ -425,19 +484,19 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
         if (text.isBlank()) {
             flags.add(Flag.NO_TEXT);
         }
-        boolean doubtful = ClassificationPolicy.doubtful(flags);
+        boolean blocked = ClassificationPolicy.blocked(flags);
         Map<UUID, LabelDecision> decisions = new LinkedHashMap<>();
         Map<String, CandidateDecision> candidates = new LinkedHashMap<>();
         UUID correspondent = null;
-        decide(proposal.documentType(), Facet.DOCUMENT_TYPE, vocabulary, text, doubtful, decisions, candidates);
-        LabelDecision organization = decide(proposal.correspondent(), Facet.ORGANIZATION, vocabulary, text, doubtful,
+        decide(proposal.documentType(), Facet.DOCUMENT_TYPE, vocabulary, text, blocked, decisions, candidates);
+        LabelDecision organization = decide(proposal.correspondent(), Facet.ORGANIZATION, vocabulary, text, blocked,
                 decisions, candidates);
         if (organization != null) {
             correspondent = organization.labelId();
         }
         int appliedTopics = 0;
         for (LabelClaim topic : proposal.topics().stream().limit(ClassificationPolicy.MAX_TOPICS).toList()) {
-            LabelDecision decision = decide(topic, Facet.TOPIC, vocabulary, text, doubtful, decisions, candidates);
+            LabelDecision decision = decide(topic, Facet.TOPIC, vocabulary, text, blocked, decisions, candidates);
             if (decision != null && decision.apply()) {
                 if (appliedTopics >= ClassificationPolicy.MAX_APPLIED_TOPICS) {
                     decisions.put(decision.labelId(), new LabelDecision(decision.labelId(), decision.facet(),
@@ -450,18 +509,23 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
         LocalDate reported = parseDate(proposal.documentDate());
         DocumentDate date = ClassificationPolicy.documentDate(reported, proposal.documentDateEvidence(),
                 proposal.conflictingDates(), text, LocalDate.now(clock.withZone(settings.zone())));
-        List<SubjectClaim> subjects = new ArrayList<>();
-        List<MemberId> householdPersons = persons.persons();
+        List<SubjectDecision> subjects = new ArrayList<>();
+        Map<MemberId, List<String>> names = new LinkedHashMap<>();
+        persons.named().forEach(person -> names.put(person.id(), person.names()));
         for (SubjectClaim claim : proposal.subjects()) {
             // A member claim must name a person the classifier was shown; any other id is dropped.
-            Optional<Subject> subject = subject(claim).filter(s -> s.memberId().map(householdPersons::contains)
-                    .orElse(true));
+            Optional<Subject> subject = subject(claim.kind(), claim.memberId())
+                    .filter(s -> s.memberId().map(names::containsKey).orElse(true));
+            Double confidence = confidence(claim.confidence());
+            boolean evidenced = Evidence.quoted(claim.evidence(), text);
             if (subject.isPresent() && !document.subjects().contains(subject.get())
-                    && ClassificationPolicy.offersCandidate(confidence(claim.confidence()),
-                            Evidence.quoted(claim.evidence(), text))
-                    && subjects.stream().noneMatch(s -> subject(s).equals(subject))) {
-                subjects.add(new SubjectClaim(subject.get().kind().name(), subject.get().memberId().orElse(null),
-                        confidence(claim.confidence()), clean(claim.evidence(), Evidence.MAX_QUOTE)));
+                    && ClassificationPolicy.offersCandidate(confidence, evidenced)
+                    && subjects.stream().noneMatch(s -> subject(s.kind(), s.memberId()).equals(subject))) {
+                List<String> known = subject.get().memberId().map(names::get).orElse(settings.houseAddresses());
+                boolean apply = ClassificationPolicy.appliesSubject(blocked, confidence, evidenced,
+                        Evidence.mentions(claim.evidence(), known));
+                subjects.add(new SubjectDecision(subject.get().kind().name(), subject.get().memberId().orElse(null),
+                        confidence, clean(claim.evidence(), Evidence.MAX_QUOTE), apply));
             }
         }
         // The title as it is now: a generated title replaces it only if it is still this one when applied.
@@ -474,9 +538,13 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
                 placement(proposal.placement(), text));
     }
 
-    /** Resolves one claim to a vocabulary decision, or records an unknown name as a candidate. */
+    /**
+     * Resolves one claim to a vocabulary decision, or records an unknown name as a candidate. A confident
+     * organization without a similar label may be created by the run; a similar label is named so that the member
+     * sees what the name probably duplicates.
+     */
     private static LabelDecision decide(LabelClaim claim, Facet facet, LabelVocabulary vocabulary, String text,
-            boolean doubtful, Map<UUID, LabelDecision> decisions, Map<String, CandidateDecision> candidates) {
+            boolean blocked, Map<UUID, LabelDecision> decisions, Map<String, CandidateDecision> candidates) {
         if (claim == null) {
             return null;
         }
@@ -496,7 +564,7 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
             }
             UUID id = label.get().id().value();
             LabelDecision decision = new LabelDecision(id, facet.name(), confidence, evidenced,
-                    ClassificationPolicy.applies(doubtful, confidence, evidenced));
+                    ClassificationPolicy.applies(blocked, confidence, evidenced));
             LabelDecision previous = decisions.putIfAbsent(id, decision);
             return previous == null ? decision : previous;
         }
@@ -504,9 +572,12 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
                 && ClassificationPolicy.offersCandidate(confidence, evidenced)) {
             try {
                 String name = CatalogNames.requireName(claim.name(), "label");
+                Optional<Label> similar = LabelSimilarity.similar(vocabulary.all(), facet, name);
+                boolean create = facet == Facet.ORGANIZATION && ClassificationPolicy.createsOrganization(blocked,
+                        confidence, evidenced, similar.isPresent());
                 candidates.putIfAbsent(facet.name() + ":" + CatalogNames.matchKey(name),
                         new CandidateDecision(facet.name(), name, clean(claim.evidence(), Evidence.MAX_QUOTE),
-                                confidence));
+                                confidence, create, similar.map(found -> found.id().value()).orElse(null)));
             } catch (InvalidInputException unusable) {
                 // A name that is not a valid label name is dropped.
             }
@@ -546,7 +617,13 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
     @Override
     public Applied apply(Actor actor, Assessment assessment, String runRef, String model) {
         access.requireMember(actor);
-        lock.shared();
+        // Creating a label needs the exclusive catalog lock; take it first instead of upgrading.
+        boolean creates = assessment.candidates().stream().anyMatch(CandidateDecision::apply);
+        if (creates) {
+            lock.exclusive();
+        } else {
+            lock.shared();
+        }
         DocumentId id = assessment.id();
         Document document = load(id);
         DocumentAnalysis analysis = analyses.findById(id).orElseThrow(() -> new StaleVersionException(
@@ -556,22 +633,28 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
                     analysis.generation());
         }
         DocumentSnapshot recorded = history.snapshot(id);
-        List<ProposeClassification.LabelProposal> labelProposals = assessment.labels().stream()
+        List<ProposeClassification.LabelProposal> labelProposals = new ArrayList<>(assessment.labels().stream()
                 .map(decision -> new ProposeClassification.LabelProposal(decision.labelId(), decision.confidence(),
                         decision.apply()))
-                .toList();
+                .toList());
         Set<Flag> flags = EnumSet.noneOf(Flag.class);
         assessment.flags().forEach(flag -> flags.add(Flag.valueOf(flag)));
+        List<LabelCandidate> candidates = candidates(actor, assessment, analysis, runRef, labelProposals);
+        LabelId correspondent = assessment.correspondentLabelId() != null
+                ? new LabelId(assessment.correspondentLabelId())
+                : candidates.stream().filter(c -> c.decision() == Decision.APPLIED && c.facet() == Facet.ORGANIZATION)
+                        .map(LabelCandidate::labelId).findFirst().orElse(null);
         // Labels and the folder placement of this run are applied in one transaction on one classification version.
         ProposeClassification.ProposalOutcome labelOutcome = proposals.propose(actor,
                 new ProposeClassification.ProposalCommand(id, assessment.classificationVersion(), runRef,
                         labelProposals, placementProposal(assessment, flags, model)));
         String titleBefore = document.title();
         Decision titleDecision = null;
+        boolean documentChanged = false;
         if (assessment.title() != null && !assessment.title().equals(document.title())) {
-            if (!ClassificationPolicy.doubtful(flags)
+            if (ClassificationPolicy.replacesTitle(flags)
                     && document.applyGeneratedTitle(assessment.title(), assessment.analyzedTitle())) {
-                documents.save(document);
+                documentChanged = true;
                 titleDecision = Decision.APPLIED;
             } else {
                 titleDecision = Decision.SUGGESTED;
@@ -581,31 +664,81 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
         DateDecision date = assessment.documentDate();
         LocalDate dateValue = parseDate(date.value());
         DateStatus dateStatus = DateStatus.valueOf(date.status());
-        List<LabelCandidate> candidates = assessment.candidates().stream()
-                .map(c -> new LabelCandidate(Facet.valueOf(c.facet()), c.name(), c.evidence(), c.confidence(),
-                        Decision.SUGGESTED, null, null, null))
-                .toList();
         List<SubjectSuggestion> subjects = new ArrayList<>();
-        for (SubjectClaim claim : assessment.subjects()) {
-            subject(claim).filter(subject -> !document.subjects().contains(subject)).ifPresent(subject ->
-                    subjects.add(new SubjectSuggestion(subject, claim.confidence(), claim.evidence(),
-                            Decision.SUGGESTED, null, null)));
+        Set<Subject> nextSubjects = new LinkedHashSet<>(document.subjects());
+        List<MemberId> householdPersons = persons.persons();
+        for (SubjectDecision decision : assessment.subjects()) {
+            Optional<Subject> subject = subject(decision.kind(), decision.memberId())
+                    .filter(found -> !document.subjects().contains(found));
+            if (subject.isEmpty()) {
+                continue;
+            }
+            // A subject decided before, by a member or an earlier run, is never applied again.
+            boolean apply = decision.apply() && !analysis.subjectDecided(subject.get())
+                    && subject.get().memberId().map(householdPersons::contains).orElse(true);
+            if (apply) {
+                nextSubjects.add(subject.get());
+            }
+            subjects.add(new SubjectSuggestion(subject.get(), decision.confidence(), decision.evidence(),
+                    apply ? Decision.APPLIED : Decision.SUGGESTED, null, null, apply ? runRef : null));
+        }
+        if (!nextSubjects.equals(document.subjects())) {
+            document.changeSubjects(nextSubjects);
+            documentChanged = true;
+        }
+        if (documentChanged) {
+            documents.save(document);
         }
         analysis.complete(new AnalysisValues.Outcome(assessment.generation(), runRef, model, now, assessment.title(),
                 titleDecision, titleBefore,
                 new DocumentDate(dateStatus == DateStatus.UNKNOWN ? null : dateValue, date.evidence(),
                         dateValue == null && dateStatus != DateStatus.CONFLICTING ? DateStatus.UNKNOWN : dateStatus),
-                assessment.shortTopic(),
-                assessment.correspondentLabelId() == null ? null : new LabelId(assessment.correspondentLabelId()),
-                flags, candidates, subjects, labelOutcome.applied(), labelOutcome.suggested()));
+                assessment.shortTopic(), correspondent, flags, candidates, subjects, labelOutcome.applied(),
+                labelOutcome.suggested()));
         analyses.save(analysis);
         history.record(recorded, id, ChangeActor.aiRun(runRef, actor.memberId()), DocumentAction.ANALYZED);
         ProposeClassification.PlacementResult placement = labelOutcome.placement();
         boolean moved = placement != null && placement.applied();
-        int pending = labelOutcome.suggested() + (titleDecision == Decision.SUGGESTED ? 1 : 0) + candidates.size()
-                + subjects.size() + (placement != null && !placement.applied() ? 1 : 0);
+        int pending = labelOutcome.suggested() + (titleDecision == Decision.SUGGESTED ? 1 : 0)
+                + (int) candidates.stream().filter(c -> c.decision().pending()).count()
+                + (int) subjects.stream().filter(x -> x.decision().pending()).count()
+                + (placement != null && !placement.applied() ? 1 : 0);
         return new Applied(labelOutcome.applied(), labelOutcome.suggested(), titleDecision == Decision.APPLIED,
                 moved, pending);
+    }
+
+    /**
+     * Turns the assessed new names into candidates. An organization the policy lets the run create is created now,
+     * under the exclusive catalog lock and checked again against the vocabulary of this moment, and proposed as an
+     * applied label of the run; a name decided before or meanwhile similar to an existing label stays a suggestion.
+     */
+    private List<LabelCandidate> candidates(Actor actor, Assessment assessment, DocumentAnalysis analysis,
+            String runRef, List<ProposeClassification.LabelProposal> labelProposals) {
+        List<LabelCandidate> result = new ArrayList<>();
+        LabelVocabulary vocabulary = null;
+        for (CandidateDecision c : assessment.candidates()) {
+            Facet facet = Facet.valueOf(c.facet());
+            LabelId similar = c.similarLabelId() == null ? null : new LabelId(c.similarLabelId());
+            String key = facet.name() + ":" + CatalogNames.matchKey(c.name());
+            if (c.apply() && !analysis.candidateDecided(key)) {
+                vocabulary = vocabulary == null ? labels.load() : vocabulary;
+                Optional<Label> existing = LabelSimilarity.similar(vocabulary.all(), facet, c.name());
+                if (existing.isEmpty()) {
+                    LabelId created = new LabelId(labelCommands.create(actor, UUID.randomUUID(), facet.name(),
+                            c.name()).id());
+                    vocabulary = labels.load();
+                    labelProposals.add(new ProposeClassification.LabelProposal(created.value(), c.confidence(),
+                            true));
+                    result.add(new LabelCandidate(facet, c.name(), c.evidence(), c.confidence(), Decision.APPLIED,
+                            created, null, null, runRef, null));
+                    continue;
+                }
+                similar = existing.get().id();
+            }
+            result.add(new LabelCandidate(facet, c.name(), c.evidence(), c.confidence(), Decision.SUGGESTED, null,
+                    null, null, null, similar));
+        }
+        return result;
     }
 
     /** The assessed placement as a proposal for the classification transaction, with the run's provenance. */
@@ -617,7 +750,7 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
         }
         return new ProposeClassification.PlacementProposal(decision.folderId(), decision.anchorFolderId(),
                 decision.newPath(), decision.confidence(), decision.evidence(), decision.evidenced(),
-                ClassificationPolicy.doubtful(flags), assessment.generation(), model);
+                ClassificationPolicy.blocked(flags), assessment.generation(), model);
     }
 
     @Override
@@ -654,13 +787,13 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
         }
     }
 
-    private static Optional<Subject> subject(SubjectClaim claim) {
-        if (claim == null || claim.kind() == null) {
+    private static Optional<Subject> subject(String kind, MemberId memberId) {
+        if (kind == null) {
             return Optional.empty();
         }
         try {
-            return Optional.of(Subjects.fromViews(List.of(new SubjectView(claim.kind().toUpperCase(Locale.ROOT),
-                    claim.memberId()))).iterator().next());
+            return Optional.of(Subjects.fromViews(List.of(new SubjectView(kind.toUpperCase(Locale.ROOT),
+                    memberId))).iterator().next());
         } catch (InvalidInputException | IllegalArgumentException invalid) {
             return Optional.empty();
         }

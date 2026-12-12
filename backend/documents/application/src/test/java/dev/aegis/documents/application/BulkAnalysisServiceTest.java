@@ -125,13 +125,13 @@ class BulkAnalysisServiceTest {
         return new LabelClaim(id, null, confidence, evidence);
     }
 
-    /** The model's answer arrives and its run succeeds; {@code doubtful} leaves everything as a suggestion. */
+    /** The model's answer arrives and its run succeeds; {@code doubtful} blocks every value, so all stay suggestions. */
     private void classify(Document document, boolean doubtful, PlacementClaim placement) {
         int generation = analysisOf(document).generation();
         Proposal proposal = new Proposal(generation, classificationVersion(document), null, null, null, null, false,
                 claim(invoice.id(), 0.95, "Ihre Rechnung"), claim(telekom.id(), 0.97, "Telekom Deutschland GmbH"),
                 List.of(claim(internet.id(), 0.9, "MagentaZuhause Internet")), "Internet", List.of(), placement,
-                doubtful ? List.of("POOR_OCR") : List.of());
+                doubtful ? List.of("CONFLICTING_INFORMATION") : List.of());
         analysis.apply(f.actor, analysis.assess(f.actor, document.id(), proposal), "ai-run:test", "claude-sonnet-5");
         runs.finish(document.id(), generation, "SUCCEEDED", null, null);
     }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dev.aegis.documents.domain.analysis.AnalysisTypes.DateStatus;
 import dev.aegis.documents.domain.analysis.AnalysisTypes.Flag;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -63,7 +64,7 @@ class ClassificationPolicyTest {
         assertThat(ClassificationPolicy.applies(false, 0.9, false)).isFalse();
         assertThat(ClassificationPolicy.applies(false, 0.8, true)).isFalse();
         assertThat(ClassificationPolicy.applies(false, null, true)).isFalse();
-        assertThat(ClassificationPolicy.applies(ClassificationPolicy.doubtful(Set.of(Flag.EMBEDDED_INSTRUCTIONS)),
+        assertThat(ClassificationPolicy.applies(ClassificationPolicy.blocked(Set.of(Flag.EMBEDDED_INSTRUCTIONS)),
                 0.99, true)).isFalse();
         assertThat(ClassificationPolicy.offersCandidate(0.6, true)).isTrue();
         assertThat(ClassificationPolicy.offersCandidate(0.95, false)).isFalse();
@@ -99,5 +100,79 @@ class ClassificationPolicyTest {
                 .as("already in a folder").isFalse();
         assertThat(ClassificationPolicy.placesAutomatically(false, 0.99, true, true, true, implied, effective))
                 .as("a member placed or moved it before").isFalse();
+    }
+
+    @Test
+    void instructionsConflictsAndMissingTextBlockEveryValue() {
+        for (Flag flag : List.of(Flag.EMBEDDED_INSTRUCTIONS, Flag.CONFLICTING_INFORMATION, Flag.NO_TEXT)) {
+            Set<Flag> flags = Set.of(flag);
+            boolean blocked = ClassificationPolicy.blocked(flags);
+
+            assertThat(blocked).as(flag.name()).isTrue();
+            assertThat(ClassificationPolicy.applies(blocked, 0.99, true)).as(flag + " label").isFalse();
+            assertThat(ClassificationPolicy.appliesSubject(blocked, 0.99, true, true)).as(flag + " subject")
+                    .isFalse();
+            assertThat(ClassificationPolicy.createsOrganization(blocked, 0.99, true, false)).as(flag + " name")
+                    .isFalse();
+            assertThat(ClassificationPolicy.replacesTitle(flags)).as(flag + " title").isFalse();
+            assertThat(ClassificationPolicy.placesAutomatically(blocked, 0.99, true, true, false, Set.of("A"),
+                    Set.of("A"))).as(flag + " placement").isFalse();
+        }
+    }
+
+    @Test
+    void poorOcrAndSeveralDocumentsOnlyBlockValuesWithoutAQuote() {
+        for (Flag flag : List.of(Flag.POOR_OCR, Flag.MULTIPLE_DOCUMENTS)) {
+            Set<Flag> flags = Set.of(flag);
+            boolean blocked = ClassificationPolicy.blocked(flags);
+
+            assertThat(ClassificationPolicy.doubtful(flags)).as(flag + " stays visible").isTrue();
+            assertThat(blocked).as(flag.name()).isFalse();
+            assertThat(ClassificationPolicy.applies(blocked, 0.9, true)).as(flag + " quoted label").isTrue();
+            assertThat(ClassificationPolicy.applies(blocked, 0.9, false)).as(flag + " unquoted label").isFalse();
+            assertThat(ClassificationPolicy.appliesSubject(blocked, 0.9, true, true)).as(flag + " subject")
+                    .isTrue();
+            assertThat(ClassificationPolicy.createsOrganization(blocked, 0.95, true, false)).as(flag + " name")
+                    .isTrue();
+            assertThat(ClassificationPolicy.placesAutomatically(blocked, 0.9, true, true, false, Set.of("A"),
+                    Set.of("A"))).as(flag + " placement").isTrue();
+        }
+        assertThat(ClassificationPolicy.blocked(Set.of(Flag.POOR_OCR, Flag.EMBEDDED_INSTRUCTIONS)))
+                .as("one blocking flag is enough").isTrue();
+    }
+
+    @Test
+    void aGeneratedTitleReplacesTheFilenameTitleUnderPoorOcrAndSeveralDocuments() {
+        assertThat(ClassificationPolicy.replacesTitle(Set.of())).isTrue();
+        assertThat(ClassificationPolicy.replacesTitle(Set.of(Flag.POOR_OCR))).isTrue();
+        assertThat(ClassificationPolicy.replacesTitle(Set.of(Flag.MULTIPLE_DOCUMENTS))).isTrue();
+        assertThat(ClassificationPolicy.replacesTitle(Set.of(Flag.POOR_OCR, Flag.NO_TEXT))).isFalse();
+    }
+
+    @Test
+    void aSubjectIsAppliedOnlyWhenTheQuoteNamesThePerson() {
+        List<String> lisa = List.of("Lisa", "Lisa Marie Beispiel", "Lisa Muster");
+
+        assertThat(ClassificationPolicy.appliesSubject(false, 0.9, true,
+                Evidence.mentions("Sehr geehrte Frau Muster, Lisa", lisa))).isTrue();
+        assertThat(ClassificationPolicy.appliesSubject(false, 0.9, true,
+                Evidence.mentions("Versicherungsnehmerin: Lisa Marie Beispiel", lisa))).as("birth name").isTrue();
+        assertThat(ClassificationPolicy.appliesSubject(false, 0.9, true,
+                Evidence.mentions("Sehr geehrte Damen und Herren", lisa))).as("no known name").isFalse();
+        assertThat(Evidence.mentions("Elisabeth Beispiel", List.of("Lisa"))).as("whole words only").isFalse();
+        assertThat(Evidence.mentions("LISA-MARIE BEISPIEL", List.of("Lisa Marie Beispiel"))).isTrue();
+        assertThat(Evidence.mentions("Herr Li", List.of("Li"))).as("too short to count").isFalse();
+        assertThat(ClassificationPolicy.appliesSubject(false, 0.84, true, true)).as("confidence").isFalse();
+        assertThat(ClassificationPolicy.appliesSubject(false, 0.9, false, true)).as("unverified quote").isFalse();
+    }
+
+    @Test
+    void aNewOrganizationIsCreatedOnlyWhenConfidentQuotedAndNotSimilar() {
+        assertThat(ClassificationPolicy.createsOrganization(false, 0.9, true, false)).isTrue();
+        assertThat(ClassificationPolicy.createsOrganization(false, 0.89, true, false)).as("confidence").isFalse();
+        assertThat(ClassificationPolicy.createsOrganization(false, 0.95, false, false)).as("no quote").isFalse();
+        assertThat(ClassificationPolicy.createsOrganization(false, 0.95, true, true)).as("similar label")
+                .isFalse();
+        assertThat(ClassificationPolicy.createsOrganization(false, null, true, false)).isFalse();
     }
 }

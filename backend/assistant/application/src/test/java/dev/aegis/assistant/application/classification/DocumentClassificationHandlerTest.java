@@ -309,7 +309,7 @@ class DocumentClassificationHandlerTest {
             return new Assessment(id, proposal.generation(), proposal.classificationVersion(), "Scan 0001",
                     proposal.title(), List.of(new LabelDecision(INVOICE, "DOCUMENT_TYPE", 0.9, true, false)), null,
                     new DateDecision("2026-09-17", "Rechnungsdatum: 17.09.2026", "FOUND"), "Internet",
-                    proposal.flags(), List.of(new CandidateDecision("ORGANIZATION", "Telekom", "Telekom", 0.9)),
+                    proposal.flags(), List.of(new CandidateDecision("ORGANIZATION", "Telekom", "Telekom", 0.9, false, null)),
                     List.of(), proposal.placement() == null ? null
                             : new PlacementDecision(proposal.placement().folderId(),
                                     proposal.placement().anchorFolderId(), proposal.placement().newPath(),

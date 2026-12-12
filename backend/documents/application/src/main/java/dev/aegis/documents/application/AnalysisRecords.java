@@ -52,16 +52,22 @@ final class AnalysisRecords {
                 : new DocumentDate(r.documentDate(), r.documentDateEvidence(), dateStatus);
         List<LabelCandidate> candidates = r.candidates().stream()
                 .filter(c -> parse(Facet.class, c.facet()).isPresent() && c.name() != null)
-                .map(c -> new LabelCandidate(Facet.valueOf(c.facet()), c.name(), c.evidence(), c.confidence(),
-                        parse(Decision.class, c.decision()).orElse(Decision.SUGGESTED),
-                        c.labelId() == null ? null : new LabelId(c.labelId()), c.decidedBy(), c.decidedAt()))
+                .map(c -> {
+                    Decision decision = parse(Decision.class, c.decision()).orElse(Decision.SUGGESTED);
+                    if (decision == Decision.APPLIED && c.labelId() == null) {
+                        decision = Decision.SUGGESTED;
+                    }
+                    return new LabelCandidate(Facet.valueOf(c.facet()), c.name(), c.evidence(), c.confidence(),
+                            decision, c.labelId() == null ? null : new LabelId(c.labelId()), c.decidedBy(),
+                            c.decidedAt(), decision == Decision.APPLIED ? appliedBy(r) : null, null);
+                })
                 .toList();
         List<SubjectSuggestion> subjects = r.subjects().stream().flatMap(x -> {
             try {
+                Decision decision = parse(Decision.class, x.decision()).orElse(Decision.SUGGESTED);
                 return java.util.stream.Stream.of(new SubjectSuggestion(
                         Subjects.fromViews(List.of(x.subject())).iterator().next(), x.confidence(), x.evidence(),
-                        parse(Decision.class, x.decision()).orElse(Decision.SUGGESTED), x.decidedBy(),
-                        x.decidedAt()));
+                        decision, x.decidedBy(), x.decidedAt(), decision == Decision.APPLIED ? appliedBy(r) : null));
             } catch (RuntimeException invalid) {
                 return java.util.stream.Stream.empty();
             }
@@ -75,6 +81,14 @@ final class AnalysisRecords {
                 r.titleBefore(), date, r.shortTopic(),
                 r.correspondentLabelId() == null ? null : new LabelId(r.correspondentLabelId()), flags, candidates,
                 subjects, r.filenameOverride(), r.filenameBy(), r.filenameAt(), history);
+    }
+
+    /**
+     * The export names the run of the latest result, not the run of each applied value; a restored value is
+     * attributed to that run, which applied it or kept it applied.
+     */
+    private static String appliedBy(AnalysisRecord r) {
+        return r.runRef() == null ? "restored" : r.runRef();
     }
 
     private static <E extends Enum<E>> java.util.Optional<E> parse(Class<E> type, String value) {

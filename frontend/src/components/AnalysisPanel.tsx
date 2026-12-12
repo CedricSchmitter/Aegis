@@ -1,14 +1,17 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
-import type { DocumentDto, SubjectDto } from "../api/types";
+import type { DocumentDto, LabelDto, SubjectDto } from "../api/types";
 import { useSession } from "../auth/SessionContext";
 import { formatDate, formatDateTime } from "../lib/format";
+import { labelName } from "../lib/labels";
 import { problemMessage } from "../lib/problem";
 import { Badge } from "./common";
 
 interface Props {
   document: DocumentDto;
+  /** The vocabulary, to name the existing label a new name probably duplicates. */
+  labels?: LabelDto[];
   onChange: (document: DocumentDto) => void;
   onError: (message: string | null) => void;
   onMessage: (message: string) => void;
@@ -29,7 +32,7 @@ function percent(value: number | null | undefined, language: string): string | n
  * Automatic analysis of one document: its state apart from archival, the generated title, issue date and
  * suggestions with accept/reject, the friendly filename with manual override, and explicit (re)processing.
  */
-export function AnalysisPanel({ document, onChange, onError, onMessage, reload }: Props) {
+export function AnalysisPanel({ document, labels = [], onChange, onError, onMessage, reload }: Props) {
   const { t, i18n } = useTranslation();
   const { memberName } = useSession();
   const [editingName, setEditingName] = useState(false);
@@ -114,6 +117,12 @@ export function AnalysisPanel({ document, onChange, onError, onMessage, reload }
   const archived = document.processing.state === "ARCHIVED";
   const pendingCandidates = a.candidates.filter((candidate) => candidate.decision === "SUGGESTED");
   const pendingSubjects = a.subjects.filter((subject) => subject.decision === "SUGGESTED");
+  const appliedCandidates = a.candidates.filter((candidate) => candidate.decision === "APPLIED");
+  const appliedSubjects = a.subjects.filter((subject) => subject.decision === "APPLIED");
+  const similarName = (id: string | null | undefined) => {
+    const label = id ? labels.find((candidate) => candidate.id === id) : undefined;
+    return label ? labelName(label, t) : null;
+  };
   const titleOpen = a.title && (a.titleDecision === "SUGGESTED" || a.titleDecision === "APPLIED");
 
   return (
@@ -189,6 +198,65 @@ export function AnalysisPanel({ document, onChange, onError, onMessage, reload }
         )}
       </p>
 
+      {(appliedCandidates.length > 0 || appliedSubjects.length > 0) && (
+        <div className="flex flex-col gap-2" data-testid="analysis-applied">
+          <p className="text-sm font-medium">{t("analysis.appliedValues")}</p>
+          {appliedCandidates.map((candidate) => (
+            <div key={candidate.key} className="flex flex-wrap items-center gap-2 text-sm">
+              <span>
+                {t("analysis.nameCreated", { facet: t(`facets.${candidate.facet}`), name: candidate.name })}
+              </span>
+              {candidate.evidence && (
+                <span className="text-xs text-text-3">{t("analysis.evidence", { text: candidate.evidence })}</span>
+              )}
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={busy}
+                onClick={() => void decideCandidate(candidate.key, true)}
+              >
+                {t("analysis.keep")}
+              </button>
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={busy}
+                onClick={() => void decideCandidate(candidate.key, false)}
+              >
+                {t("analysis.revert")}
+              </button>
+            </div>
+          ))}
+          {appliedSubjects.map((suggestion) => (
+            <div
+              key={`${suggestion.subject.kind}:${suggestion.subject.memberId ?? ""}`}
+              className="flex flex-wrap items-center gap-2 text-sm"
+            >
+              <span>{t("analysis.subjectApplied", { name: subjectLabel(suggestion.subject) })}</span>
+              {suggestion.evidence && (
+                <span className="text-xs text-text-3">{t("analysis.evidence", { text: suggestion.evidence })}</span>
+              )}
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={busy}
+                onClick={() => void decideSubject(suggestion.subject, true)}
+              >
+                {t("analysis.keep")}
+              </button>
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={busy}
+                onClick={() => void decideSubject(suggestion.subject, false)}
+              >
+                {t("analysis.revert")}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {pendingCandidates.length > 0 && (
         <div className="flex flex-col gap-2" data-testid="analysis-candidates">
           <p className="text-sm font-medium">{t("analysis.newNames")}</p>
@@ -200,6 +268,11 @@ export function AnalysisPanel({ document, onChange, onError, onMessage, reload }
                   <span className="text-xs text-text-3">
                     {" "}
                     · {t("analysis.modelEstimate", { value: percent(candidate.confidence, i18n.language) })}
+                  </span>
+                )}
+                {similarName(candidate.similarLabelId) && (
+                  <span className="block text-xs text-text-3" data-testid="similar-label">
+                    {t("analysis.similarLabel", { name: similarName(candidate.similarLabelId) })}
                   </span>
                 )}
               </span>

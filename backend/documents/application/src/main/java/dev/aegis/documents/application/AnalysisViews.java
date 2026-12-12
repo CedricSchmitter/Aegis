@@ -7,6 +7,7 @@ import dev.aegis.documents.application.api.LabelChip;
 import dev.aegis.documents.application.ports.AnalysisRuns;
 import dev.aegis.documents.domain.Document;
 import dev.aegis.documents.domain.analysis.AnalysisTypes.Status;
+import dev.aegis.documents.domain.analysis.ClassificationPolicy;
 import dev.aegis.documents.domain.analysis.DocumentAnalysis;
 import dev.aegis.documents.domain.analysis.DocumentAnalysisRepository;
 import dev.aegis.documents.domain.catalog.Facet;
@@ -94,10 +95,11 @@ public class AnalysisViews {
                 s.flags().stream().map(Enum::name).sorted().toList(),
                 s.candidates().stream().map(c -> new AnalysisView.Candidate(c.matchKey(), c.facet().name(), c.name(),
                         c.evidence(), c.confidence(), c.decision().name(),
-                        c.labelId() == null ? null : c.labelId().value())).toList(),
+                        c.labelId() == null ? null : c.labelId().value(), c.runRef(),
+                        c.similarLabelId() == null ? null : c.similarLabelId().value())).toList(),
                 s.subjects().stream().map(x -> new AnalysisView.SubjectSuggestion(
                         Subjects.toViews(List.of(x.subject())).getFirst(), x.evidence(), x.confidence(),
-                        x.decision().name())).toList(),
+                        x.decision().name(), x.runRef())).toList(),
                 s.history().stream().map(h -> new AnalysisView.Generated(h.generation(), h.runRef(), h.model(),
                         h.completedAt(), h.title(), h.documentDate(), h.shortTopic())).toList(),
                 analysis.version());
@@ -166,9 +168,9 @@ public class AnalysisViews {
                 .findFirst().or(() -> organizations.size() == 1 ? Optional.of(organizations.getFirst())
                         : Optional.empty())
                 .map(chip -> name(chip, language)).orElse(null);
-        // Date and short topic come only from results without doubt flags; labels count once they are effective.
+        boolean dated = analysis != null && !ClassificationPolicy.blocked(analysis.flags());
         boolean trusted = analysis != null && analysis.flags().isEmpty();
-        var components = new FriendlyFilename.Components(trusted ? analysis.documentDate().usable() : null,
+        var components = new FriendlyFilename.Components(dated ? analysis.documentDate().usable() : null,
                 organization, type, trusted ? analysis.shortTopic().orElse(null) : null);
         boolean generated = components.documentDate() != null || organization != null || type != null
                 || components.topic() != null;

@@ -237,9 +237,11 @@ public class DocumentClassificationHandler implements WorkloadHandler {
                 label.labelId().toString(), "facet", label.facet(), "evidenced", label.evidenced(), "apply",
                 label.apply())).toList());
         summary.put("newNames", assessment.candidates().stream().map(c -> c.facet() + ":" + c.name()).toList());
+        summary.put("namesToCreate", assessment.candidates().stream().filter(c -> c.apply()).count());
         summary.put("documentDateStatus", assessment.documentDate().status());
         summary.put("titleProposed", assessment.title() != null);
         summary.put("subjectSuggestions", assessment.subjects().size());
+        summary.put("subjectsToApply", assessment.subjects().stream().filter(x -> x.apply()).count());
         summary.put("placement", assessment.placement() == null ? null
                 : assessment.placement().folderId() != null ? "folder:" + assessment.placement().folderId()
                         : "path:" + String.join("/", assessment.placement().newPath()));

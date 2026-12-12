@@ -2290,6 +2290,8 @@ export interface components {
             key: string;
             labelId?: string | null;
             name: string;
+            runRef?: string | null;
+            similarLabelId?: string | null;
         };
         CategoryDto: {
             /** Format: int64 */
@@ -3285,6 +3287,7 @@ export interface components {
             confidence?: number | null;
             decision: string;
             evidence?: string | null;
+            runRef?: string | null;
             subject: components["schemas"]["SubjectDto"];
         };
         SubjectsRequest: {
