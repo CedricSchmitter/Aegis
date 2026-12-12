@@ -4,9 +4,13 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
@@ -47,6 +51,114 @@ public final class LabelSimilarity {
         return matches.stream().min(Comparator.comparingInt(Match::distance)
                 .thenComparing(match -> match.label().name().orElse(""))
                 .thenComparing(match -> match.label().id().value())).map(Match::label);
+    }
+
+    /**
+     * The active entries of {@code facet} that the text probably names, perhaps in another spelling: a name or
+     * alias whose words appear in the text, a run of words within a small edit distance of it (OCR variants and
+     * split or joined words), or the leading words of a longer name ("Telekom" for "Telekom Deutschland GmbH") when
+     * no other entry starts with them, so that "Stadtwerke" alone names none of several municipal utilities.
+     * Unlike {@link #similar(String, String)}, a trailing word such as "GmbH" never counts. Ordered by the
+     * first position in the text, then by name and id; at most {@code max} entries, each with the spelling that
+     * matched.
+     */
+    public static List<Mention> mentions(Collection<Label> labels, Facet facet, String text, int max) {
+        String[] words = text == null ? new String[0] : words(text).split(" ");
+        if (words.length == 0 || words[0].isEmpty() || max <= 0) {
+            return List.of();
+        }
+        Map<Label, List<String>> spellings = new LinkedHashMap<>();
+        for (Label label : labels) {
+            if (label.facet() == facet && label.acceptsAssignments()) {
+                List<String> all = new ArrayList<>(label.aliases());
+                label.name().ifPresent(all::addFirst);
+                spellings.put(label, all);
+            }
+        }
+        Windows windows = new Windows(words);
+        List<Mention> found = new ArrayList<>();
+        for (Map.Entry<Label, List<String>> entry : spellings.entrySet()) {
+            Label label = entry.getKey();
+            Predicate<String> distinctive = prefix -> spellings.entrySet().stream()
+                    .filter(other -> other.getKey() != label).flatMap(other -> other.getValue().stream())
+                    .map(LabelSimilarity::words)
+                    .noneMatch(other -> other.equals(prefix) || other.startsWith(prefix + " "));
+            entry.getValue().stream()
+                    .map(spelling -> new Mention(label, spelling, windows.firstMatch(words(spelling), distinctive)))
+                    .filter(mention -> mention.position() >= 0)
+                    .min(Comparator.comparingInt(Mention::position))
+                    .ifPresent(found::add);
+        }
+        return found.stream().sorted(Comparator.comparingInt(Mention::position)
+                .thenComparing(mention -> mention.label().name().orElse(""))
+                .thenComparing(mention -> mention.label().id().value())).limit(max).toList();
+    }
+
+    /** A vocabulary entry the text probably names, the catalog spelling that matched and where it first did. */
+    public record Mention(Label label, String spelling, int position) {
+    }
+
+    /** Runs of consecutive normalized words of the text, built once per length. */
+    private static final class Windows {
+        private final String[] words;
+        private final Map<Integer, String[]> byLength = new HashMap<>();
+
+        Windows(String[] words) {
+            this.words = words;
+        }
+
+        int firstMatch(String spelling, Predicate<String> distinctivePrefix) {
+            if (spelling.isEmpty()) {
+                return -1;
+            }
+            String[] parts = spelling.split(" ");
+            String compact = spelling.replace(" ", "");
+            for (int start = 0; start < words.length; start++) {
+                for (int length = 1; length <= parts.length + 1; length++) {
+                    String window = window(start, length);
+                    if (window != null && matches(window, spelling, parts, compact, distinctivePrefix)) {
+                        return start;
+                    }
+                }
+            }
+            return -1;
+        }
+
+        private static boolean matches(String window, String spelling, String[] parts, String compact,
+                Predicate<String> distinctivePrefix) {
+            if (window.equals(spelling)) {
+                return true;
+            }
+            String compactWindow = window.replace(" ", "");
+            if (compactWindow.equals(compact)) {
+                return true;
+            }
+            if (compact.length() >= MIN_FUZZY_LENGTH && compactWindow.length() >= MIN_FUZZY_LENGTH
+                    && parts.length > 1 && spelling.startsWith(window + " ") && distinctivePrefix.test(window)) {
+                return true;
+            }
+            if (compact.length() < MIN_FUZZY_LENGTH
+                    || Math.abs(compactWindow.length() - compact.length()) > allowedEdits(compact.length())
+                    || distance(compactWindow, compact) > allowedEdits(compact.length())) {
+                return false;
+            }
+            return wordsDifferOnlyByOcr(window.split(" "), parts);
+        }
+
+        private String window(int start, int length) {
+            if (start + length > words.length) {
+                return null;
+            }
+            return byLength.computeIfAbsent(length, this::all)[start];
+        }
+
+        private String[] all(int length) {
+            String[] all = new String[Math.max(0, words.length - length + 1)];
+            for (int start = 0; start < all.length; start++) {
+                all[start] = String.join(" ", List.of(words).subList(start, start + length));
+            }
+            return all;
+        }
     }
 
     /** Whether two names probably denote the same entity. */

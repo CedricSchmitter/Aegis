@@ -116,6 +116,26 @@ public class InMemoryDocumentCatalog implements DocumentCatalog {
     }
 
     @Override
+    public Map<UUID, Map<UUID, Long>> documentsPerLabelAndCategory(Facet facet) {
+        Map<UUID, Map<UUID, Long>> counts = new LinkedHashMap<>();
+        for (Document document : ordinary()) {
+            DocumentClassification classification = classifications.findById(document.id()).orElse(null);
+            if (classification == null || classification.categoryId().isEmpty()) {
+                continue;
+            }
+            UUID category = classification.categoryId().get().value();
+            for (LabelAssignment assignment : classification.assignments()) {
+                if (assignment.effective() && labels.load().find(assignment.labelId())
+                        .filter(label -> label.facet() == facet).isPresent()) {
+                    counts.computeIfAbsent(assignment.labelId().value(), key -> new LinkedHashMap<>())
+                            .merge(category, 1L, Long::sum);
+                }
+            }
+        }
+        return counts;
+    }
+
+    @Override
     public long countUnsorted() {
         return ordinary().stream().filter(document -> classifications.findById(document.id())
                 .flatMap(DocumentClassification::categoryId).isEmpty()).count();

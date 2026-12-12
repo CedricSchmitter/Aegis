@@ -37,6 +37,7 @@ import dev.aegis.documents.domain.analysis.DocumentAnalysisRepository;
 import dev.aegis.documents.domain.analysis.Evidence;
 import dev.aegis.documents.domain.catalog.CatalogNames;
 import dev.aegis.documents.domain.catalog.CategoryRepository;
+import dev.aegis.documents.domain.catalog.CategoryTree;
 import dev.aegis.documents.domain.catalog.Facet;
 import dev.aegis.documents.domain.catalog.Label;
 import dev.aegis.documents.domain.catalog.LabelId;
@@ -451,13 +452,16 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
                         label.builtinKey().orElse(null), label.name().orElse(null), List.copyOf(label.aliases())))
                 .toList();
         // Trusted catalog context: the folder tree with its implied values, deterministically ordered and bounded.
-        FolderCatalog folders = FolderCatalogs.build(categories.load(), loaded, catalog.documentsPerCategory(),
+        CategoryTree tree = categories.load();
+        FolderCatalog folders = FolderCatalogs.build(tree, loaded, catalog.documentsPerCategory(),
                 settings.maxCatalogFolders());
         List<String> currentFolder = classification.path().stream().map(CategoryRef::name).toList();
+        String shown = truncated ? text.substring(0, settings.maxTextChars()) : text;
         return new Input(id, generation, classification.version(), document.title(), document.titleOrigin().name(),
-                document.originalFilename(), truncated ? text.substring(0, settings.maxTextChars()) : text,
-                truncated, vocabulary, folders, currentFolder, classification.labels(),
-                Subjects.toViews(document.subjects()));
+                document.originalFilename(), shown, truncated, vocabulary, folders, currentFolder,
+                classification.labels(), Subjects.toViews(document.subjects()),
+                OrganizationCatalogs.folders(tree, loaded, catalog.documentsPerLabelAndCategory(Facet.ORGANIZATION)),
+                OrganizationCatalogs.similar(loaded, shown));
     }
 
     @Override

@@ -36,7 +36,9 @@ evidence (ADR-0025). New uploads are classified automatically once archived
 the text are applied, including new organizations without a similar existing label; each stays visible with its run
 and can be undone in one step, and only the rest becomes a suggestion for review. Embedded instructions, conflicting
 information and missing text keep every value a suggestion. A person counts as named under their display name or one
-of the further names each member can add in Settings (full name, maiden name). Downloads and exports use readable filenames such as
+of the further names each member can add in Settings (full name, maiden name). The classifier also sees where each
+organization's documents are already filed and which existing organizations the text names in another spelling.
+Downloads and exports use readable filenames such as
 `2026-09-17_Telekom_Rechnung_Internet_a1b2c3d4.pdf`
 ([ADR-0004](architecture/adr/ADR-0004-automatic-document-classification.md)). The same run also files the
 document into a matching existing folder or proposes a folder path such as `Haus / Versicherungen / Hausrat`;

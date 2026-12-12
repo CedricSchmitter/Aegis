@@ -44,13 +44,50 @@ public interface AutomaticClassification {
     }
 
     /**
+     * Folders that already hold documents of one organization (issue #183): trusted catalog context, so the
+     * classifier can file a document next to related ones even when its own text does not say where it belongs.
+     */
+    record OrganizationFolders(UUID labelId, String name, List<FolderUse> folders) {
+        public OrganizationFolders {
+            folders = List.copyOf(folders);
+        }
+    }
+
+    /** A folder and how many of the organization's documents are filed directly in it. */
+    record FolderUse(UUID folderId, List<String> path, long documents) {
+        public FolderUse {
+            path = List.copyOf(path);
+        }
+    }
+
+    /**
+     * An existing entry that the document's text probably names, perhaps in another spelling. Only catalog values
+     * are carried: the entry and the name or alias that matched, never the text itself.
+     */
+    record SimilarLabel(UUID labelId, String facet, String name, String spelling) {
+    }
+
+    /**
      * What the classifier analyzes. {@code text} is the archive's OCR text (untrusted; may be empty or cut to
      * {@code maxTextChars}); {@code labels} are the document's own effective labels and pending suggestions.
      */
     record Input(DocumentId id, int generation, long classificationVersion, String title, String titleOrigin,
             String originalFilename, String text, boolean textTruncated, List<VocabularyEntry> vocabulary,
             FolderCatalog folders, List<String> currentFolderPath, List<LabelChip> labels,
-            List<SubjectView> subjects) {
+            List<SubjectView> subjects, List<OrganizationFolders> organizationFolders,
+            List<SimilarLabel> similarLabels) {
+        public Input {
+            organizationFolders = List.copyOf(organizationFolders);
+            similarLabels = List.copyOf(similarLabels);
+        }
+
+        public Input(DocumentId id, int generation, long classificationVersion, String title, String titleOrigin,
+                String originalFilename, String text, boolean textTruncated, List<VocabularyEntry> vocabulary,
+                FolderCatalog folders, List<String> currentFolderPath, List<LabelChip> labels,
+                List<SubjectView> subjects) {
+            this(id, generation, classificationVersion, title, titleOrigin, originalFilename, text, textTruncated,
+                    vocabulary, folders, currentFolderPath, labels, subjects, List.of(), List.of());
+        }
     }
 
     /** A label named by the model: an existing entry by id, or a name (resolved through names and aliases). */

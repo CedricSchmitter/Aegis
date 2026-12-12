@@ -78,6 +78,16 @@ document without any effective label (for example an unreadable scan) until a me
   framed with `UntrustedContent`; the system prompt tells the model to report instructions aimed at an AI as the
   `EMBEDDED_INSTRUCTIONS` flag and to classify by content. The model cannot write anything: its answer only feeds
   `AutomaticClassification.assess` and `apply`.
+- **Related context (issue #183).** The catalog prefix also lists, for each active organization, the folders that
+  hold documents carrying it as an applied or confirmed label (at most three per organization, most documents
+  first, at most 150 organizations, ordered by normalized name), so a document can be filed next to related ones.
+  After the prefix and before the document, the prompt lists up to eight existing organizations the text probably
+  names in another spelling (`LabelSimilarity.mentions`: a name or alias found as words, an OCR variant within a
+  small edit distance, or the leading words of a longer name that no other organization starts with). That list
+  carries only catalog values (label id, name, the matching name or alias), never document text, so it needs no
+  untrusted framing; the system prompt tells the model to use such a label id instead of a new name. The prefix
+  (vocabulary, persons, folder tree, organization folders) is built in a deterministic order and stays cacheable;
+  everything document-specific comes after it.
 - The effect key is `document-classification:<id>:g<generation>`. The completion transaction checks that the
   classification version and the generation are unchanged (`sourcesCurrent`), claims the effect in the ledger and
   applies the assessment through `AutomaticClassification.apply`, which refuses a stale generation or

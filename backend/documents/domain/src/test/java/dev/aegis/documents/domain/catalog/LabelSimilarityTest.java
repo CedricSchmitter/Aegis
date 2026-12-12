@@ -58,4 +58,38 @@ class LabelSimilarityTest {
         assertThat(LabelSimilarity.similar(labels, Facet.ORGANIZATION, "Strom")).as("other facet").isEmpty();
         assertThat(LabelSimilarity.similar(labels, Facet.ORGANIZATION, "Stadtwerke Musterstadt")).isEmpty();
     }
+
+    @Test
+    void theTextNamesAnEntryInAnotherSpelling() {
+        Label telekom = organization("Telekom Deutschland GmbH");
+        Label allianz = organization("Allianz Versicherungs-AG", "Allianz");
+        Label stadtwerke = organization("Stadtwerke Musterstadt");
+        Label bonn = organization("Stadtwerke Bonn");
+        String text = "Ihre Rechnung der Stadtwerke Musterstadt GmbH. Kopie an A1lianz und Telekom-Kundenservice.";
+
+        List<LabelSimilarity.Mention> mentions = LabelSimilarity.mentions(
+                List.of(telekom, allianz, stadtwerke, bonn), Facet.ORGANIZATION, text, 10);
+
+        assertThat(mentions).extracting(LabelSimilarity.Mention::label).containsExactly(stadtwerke, allianz,
+                telekom);
+        assertThat(mentions).extracting(LabelSimilarity.Mention::spelling).containsExactly("Stadtwerke Musterstadt",
+                "Allianz", "Telekom Deutschland GmbH");
+        assertThat(LabelSimilarity.mentions(List.of(stadtwerke, bonn), Facet.ORGANIZATION, "Stadtwerke Bonn", 10))
+                .as("a first word that several entries share names none of them alone")
+                .extracting(LabelSimilarity.Mention::label).containsExactly(bonn);
+    }
+
+    @Test
+    void aTrailingWordOrAShortNameAloneIsNoMention() {
+        Label telekom = organization("Telekom Deutschland GmbH");
+        Label huk = organization("HUK");
+
+        assertThat(LabelSimilarity.mentions(List.of(telekom, huk), Facet.ORGANIZATION,
+                "Muster GmbH, Deutschland, AOK", 10)).isEmpty();
+        assertThat(LabelSimilarity.mentions(List.of(huk), Facet.ORGANIZATION, "Ihre HUK-Coburg", 10))
+                .extracting(LabelSimilarity.Mention::label).containsExactly(huk);
+        assertThat(LabelSimilarity.mentions(List.of(telekom), Facet.TOPIC, "Telekom", 10)).isEmpty();
+        assertThat(LabelSimilarity.mentions(List.of(telekom, huk), Facet.ORGANIZATION, "Telekom HUK", 1))
+                .hasSize(1);
+    }
 }

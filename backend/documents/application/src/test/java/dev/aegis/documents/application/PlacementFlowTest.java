@@ -18,6 +18,7 @@ import dev.aegis.documents.application.api.CategoryCommands.CreateCategory;
 import dev.aegis.documents.domain.Document;
 import dev.aegis.documents.domain.catalog.Category;
 import dev.aegis.documents.domain.catalog.CategoryId;
+import dev.aegis.documents.domain.catalog.Facet;
 import dev.aegis.documents.domain.analysis.DocumentAnalysis;
 import dev.aegis.shared.DocumentId;
 import dev.aegis.shared.InvalidInputException;
@@ -418,6 +419,34 @@ class PlacementFlowTest {
         assertThat(vertraege.id()).isNotNull();
         // The same tree always produces the same list, so the prompt prefix stays stable and cacheable.
         assertThat(service.input(f.actor, document.id(), generation).folders()).isEqualTo(input.folders());
+    }
+
+    @Test
+    void theClassifierInputNamesWhereAnOrganizationsDocumentsLiveAndWhichOrganizationsTheTextNames() {
+        Document first = archived("Scan 0021", INSURANCE_TEXT);
+        run(first, folder(versicherungen.id(), 0.93, "Hausratversicherung"), List.of());
+        UUID muster = f.labels.load().findByName(Facet.ORGANIZATION, "Muster Versicherung AG").orElseThrow()
+                .id().value();
+        Document second = archived("Scan 0022", CAR_TEXT.replace("Muster Versicherung AG", "MUSTER-Versicherung"));
+        int generation = request(second);
+
+        var input = service.input(f.actor, second.id(), generation);
+
+        assertThat(input.organizationFolders()).singleElement().satisfies(organization -> {
+            assertThat(organization.labelId()).isEqualTo(muster);
+            assertThat(organization.folders()).singleElement().satisfies(use -> {
+                assertThat(use.folderId()).isEqualTo(versicherungen.id());
+                assertThat(use.path()).containsExactly("Haus", "Versicherungen");
+                assertThat(use.documents()).isEqualTo(1);
+            });
+        });
+        assertThat(input.similarLabels()).singleElement().satisfies(similar -> {
+            assertThat(similar.labelId()).isEqualTo(muster);
+            assertThat(similar.spelling()).isEqualTo("Muster Versicherung AG");
+        });
+        // The catalog part is the same for every document, so the prompt prefix stays cacheable.
+        assertThat(service.input(f.actor, first.id(), analyses.findById(first.id()).orElseThrow().generation())
+                .organizationFolders()).isEqualTo(input.organizationFolders());
     }
 
     @Test

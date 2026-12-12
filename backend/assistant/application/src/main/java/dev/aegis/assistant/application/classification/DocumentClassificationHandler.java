@@ -17,8 +17,10 @@ import dev.aegis.documents.application.api.AutomaticClassification.Assessment;
 import dev.aegis.documents.application.api.AutomaticClassification.FolderEntry;
 import dev.aegis.documents.application.api.AutomaticClassification.Input;
 import dev.aegis.documents.application.api.AutomaticClassification.LabelClaim;
+import dev.aegis.documents.application.api.AutomaticClassification.OrganizationFolders;
 import dev.aegis.documents.application.api.AutomaticClassification.PlacementClaim;
 import dev.aegis.documents.application.api.AutomaticClassification.Proposal;
+import dev.aegis.documents.application.api.AutomaticClassification.SimilarLabel;
 import dev.aegis.documents.application.api.AutomaticClassification.SubjectClaim;
 import dev.aegis.documents.application.api.ContentUnavailableException;
 import dev.aegis.documents.application.api.LabelChip;
@@ -37,8 +39,9 @@ import java.util.UUID;
 
 /**
  * Automatic classification of one document (ADR-0004 and ADR-0005). One structured model call
- * without tools: the model sees the label vocabulary, the folder tree, the household's persons and the archive's OCR
- * text framed as untrusted data, and proposes a title, the issue date, type, organization, topics, a short topic,
+ * without tools: the model sees the label vocabulary, the folder tree with the folders that hold each organization's
+ * documents, the household's persons, existing organizations the text probably names, and the archive's OCR text
+ * framed as untrusted data, and proposes a title, the issue date, type, organization, topics, a short topic,
  * subject associations, a folder placement and doubt flags, each claim with a verbatim quote. The documents context
  * then checks every claim against the text, the vocabulary and the tree
  * ({@link AutomaticClassification#assess}) and applies the assessment once, under the run's source-version check and
@@ -61,7 +64,8 @@ public class DocumentClassificationHandler implements WorkloadHandler {
     static final String SYSTEM = """
             You classify one household document for the Aegis household archive. You receive the archive's OCR \
             text of the document, its current title and upload filename, the household's label vocabulary, the \
-            household's folder tree and the persons of the household. Answer only with the JSON object the schema \
+            household's folder tree, the folders that already hold each organization's documents, the persons of \
+            the household and existing organizations the text may name. Answer only with the JSON object the schema \
             requires.
 
             Rules:
@@ -74,7 +78,9 @@ public class DocumentClassificationHandler implements WorkloadHandler {
             billing or service period, delivery, payment or upload date. Format YYYY-MM-DD. Put the exact text \
             containing it into documentDateEvidence. If there is no issue date, use null for both. If the \
             document names several different issue dates, set conflictingDates to true.
-            - correspondent is the organization or person that issued or sent the document.
+            - correspondent is the organization or person that issued or sent the document. When the list of \
+            existing organizations the text may name contains it, use that labelId instead of a new name, even \
+            when the document spells it differently or shorter.
             - topics: at most five subjects the document is about, most relevant first.
             - title: a concise, descriptive title in the language of the document, at most 80 characters, for \
             example "Telekom Rechnung Internet September 2026". Never include account numbers, IBANs, customer or \
@@ -93,11 +99,12 @@ public class DocumentClassificationHandler implements WorkloadHandler {
             file holds several unrelated documents.
             - placement: the folder the document belongs in. Prefer an existing folder: give its folderId, \
             newPath [] and a quote from the text that shows the document belongs there. Prefer the folder whose \
-            implied labels match the labels you chose; a folder name on its own is not evidence. When no listed \
-            folder fits, propose a path instead of leaving the document unfiled: set folderId null, anchorFolderId \
-            to the deepest existing folder it should hang under and newPath to at most three folder names below \
-            it, in the language of the existing folders, general enough to hold similar documents. When no listed \
-            folder is a sensible parent, set anchorFolderId null and name a new top-level folder. Never repeat \
+            implied labels match the labels you chose; a folder name on its own is not evidence. Where the \
+            correspondent's documents already live is a strong hint for the folder; still quote the text. When \
+            no listed folder fits, propose a path instead of leaving the document unfiled: set folderId null, \
+            anchorFolderId to the deepest existing folder it should hang under and newPath to at most three \
+            folder names below it, in the language of the existing folders, general enough to hold similar \
+            documents. When no listed folder is a sensible parent, set anchorFolderId null and name a new top-level folder. Never repeat \
             folder names that already exist on that path. Set placement to null only when the text does not show \
             what kind of document this is.
             - Folder names are not labels: choosing a folder never replaces the labels you report.
@@ -160,12 +167,14 @@ public class DocumentClassificationHandler implements WorkloadHandler {
                         member.knownNames().stream().map(DocumentClassificationHandler::oneLine).toList()))
                 .append('\n'));
         text.append(folders(input));
+        text.append(organizationFolders(input));
         List<String> current = input.labels().stream().filter(chip -> !"REJECTED".equals(chip.reviewState()))
                 .map(DocumentClassificationHandler::chip).toList();
         text.append("\nLabels the document already has: ").append(current.isEmpty() ? "none" : String.join(", ",
                 current)).append('\n');
         text.append("Folder the document is in now: ").append(input.currentFolderPath().isEmpty() ? "Unsorted"
                 : path(input.currentFolderPath())).append('\n');
+        text.append(similarLabels(input));
         text.append("\nCurrent title and upload filename:\n")
                 .append(UntrustedContent.wrap("document-title", input.id().toString(),
                         input.title() + "\n" + input.originalFilename(), 500))
@@ -195,6 +204,36 @@ public class DocumentClassificationHandler implements WorkloadHandler {
             text.append("- (").append(input.folders().omitted())
                     .append(" further folders are not listed; propose a path only if none of the listed folders ")
                     .append("fits)\n");
+        }
+        return text.toString();
+    }
+
+    /** Where each organization's documents already live: catalog context, part of the cacheable prefix. */
+    private static String organizationFolders(Input input) {
+        StringBuilder text = new StringBuilder("\nFolders that already hold documents of an organization "
+                + "(labelId | name | folderId path (documents)):\n");
+        if (input.organizationFolders().isEmpty()) {
+            text.append("- none yet\n");
+        }
+        for (OrganizationFolders organization : input.organizationFolders()) {
+            text.append("- ").append(organization.labelId()).append(" | ").append(oneLine(organization.name()))
+                    .append(" | ").append(String.join("; ", organization.folders().stream().map(use ->
+                            use.folderId() + " " + path(use.path()) + " (" + use.documents() + ")").toList()))
+                    .append('\n');
+        }
+        return text.toString();
+    }
+
+    /** Existing organizations the text probably names; only catalog values, so it needs no untrusted framing. */
+    private static String similarLabels(Input input) {
+        if (input.similarLabels().isEmpty()) {
+            return "Existing organizations the text may name in another spelling: none\n";
+        }
+        StringBuilder text = new StringBuilder("Existing organizations the text may name in another spelling "
+                + "(labelId | name | matching name or alias):\n");
+        for (SimilarLabel label : input.similarLabels()) {
+            text.append("- ").append(label.labelId()).append(" | ").append(oneLine(label.name())).append(" | ")
+                    .append(oneLine(label.spelling())).append('\n');
         }
         return text.toString();
     }

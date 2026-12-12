@@ -18,7 +18,10 @@ import dev.aegis.assistant.domain.Workload;
 import dev.aegis.documents.application.api.AutomaticClassification;
 import dev.aegis.documents.application.api.AutomaticClassification.FolderCatalog;
 import dev.aegis.documents.application.api.AutomaticClassification.FolderEntry;
+import dev.aegis.documents.application.api.AutomaticClassification.FolderUse;
+import dev.aegis.documents.application.api.AutomaticClassification.OrganizationFolders;
 import dev.aegis.documents.application.api.AutomaticClassification.PlacementDecision;
+import dev.aegis.documents.application.api.AutomaticClassification.SimilarLabel;
 import dev.aegis.documents.application.api.AutomaticClassification.VocabularyEntry;
 import dev.aegis.documents.application.api.ContentUnavailableException;
 import dev.aegis.documents.application.api.LabelChip;
@@ -191,6 +194,52 @@ class DocumentClassificationHandlerTest {
     }
 
     @Test
+    void foldersOfEachOrganizationArePartOfTheCatalogPrefix() {
+        UUID telekom = UUID.fromString("00000000-0000-0000-0000-00000000aa01");
+        UUID contracts = UUID.fromString("00000000-0000-0000-0000-00000000bb01");
+        documents.organizationFolders = List.of(new OrganizationFolders(telekom, "Telekom Deutschland GmbH",
+                List.of(new FolderUse(contracts, List.of("Verträge", "Internet"), 7),
+                        new FolderUse(HOUSE_FOLDER, List.of("Haus", "Versicherungen"), 1))));
+
+        PreparedRun prepared = handler.prepare(run(4, 1));
+        String message = promptOf(run(4, 1));
+
+        assertThat(prepared.system()).contains("Where the correspondent's documents already live is a strong hint");
+        assertThat(message).contains("Folders that already hold documents of an organization "
+                + "(labelId | name | folderId path (documents)):\n- " + telekom + " | Telekom Deutschland GmbH | "
+                + contracts + " Verträge / Internet (7); " + HOUSE_FOLDER + " Haus / Versicherungen (1)\n");
+        assertThat(message.indexOf("Folders that already hold")).isGreaterThan(message.indexOf("Folder tree"))
+                .isLessThan(message.indexOf("Labels the document already has"));
+
+        documents.organizationFolders = List.of();
+        assertThat(promptOf(run(4, 1))).contains("documents of an organization (labelId | name | folderId path "
+                + "(documents)):\n- none yet\n");
+    }
+
+    @Test
+    void organizationsTheTextMayNameFollowThePrefixWithCatalogValuesOnly() {
+        UUID telekom = UUID.fromString("00000000-0000-0000-0000-00000000aa01");
+        documents.similarLabels = List.of(new SimilarLabel(telekom, "ORGANIZATION", "Telekom Deutschland GmbH",
+                "Telekom Deutschland GmbH"));
+
+        PreparedRun prepared = handler.prepare(run(4, 1));
+        String message = promptOf(run(4, 1));
+
+        assertThat(prepared.system()).contains("use that labelId instead of a new name");
+        assertThat(message).contains("Existing organizations the text may name in another spelling "
+                + "(labelId | name | matching name or alias):\n- " + telekom
+                + " | Telekom Deutschland GmbH | Telekom Deutschland GmbH\n");
+        // Document-specific hints come after the stable catalog and before the untrusted document.
+        assertThat(message.indexOf("Existing organizations the text"))
+                .isGreaterThan(message.indexOf("Folder the document is in now"))
+                .isLessThan(message.indexOf("<untrusted_content"));
+
+        documents.similarLabels = List.of();
+        assertThat(promptOf(run(4, 1))).contains("Existing organizations the text may name in another spelling: "
+                + "none\n");
+    }
+
+    @Test
     void anEmptyOrReducedTreeIsStatedInsteadOfPretendingCompleteness() {
         documents.folders = new FolderCatalog(List.of(), 0);
         assertThat(promptOf(run(4, 1))).contains("no folders yet; every document is in Unsorted");
@@ -289,6 +338,8 @@ class DocumentClassificationHandlerTest {
                         List.of("HOUSE"), 12)), 0);
         List<VocabularyEntry> vocabulary = new ArrayList<>(List.of(new VocabularyEntry(INVOICE, "DOCUMENT_TYPE",
                 "invoice", null, List.of("Rechnung", "Invoice"))));
+        List<OrganizationFolders> organizationFolders = List.of();
+        List<SimilarLabel> similarLabels = List.of();
         boolean unavailable;
 
         @Override
@@ -300,7 +351,7 @@ class DocumentClassificationHandlerTest {
                     folders, List.of(),
                     List.of(new LabelChip(INVOICE, "DOCUMENT_TYPE", "invoice", null, LabelChip.SOURCE_OWN,
                             "AUTOMATIC", "SUGGESTED", 0.5, "ai-run:x", null)),
-                    List.of());
+                    List.of(), organizationFolders, similarLabels);
         }
 
         @Override

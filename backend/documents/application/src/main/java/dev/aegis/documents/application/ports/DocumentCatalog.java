@@ -4,6 +4,7 @@ import dev.aegis.shared.DocumentId;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
+import dev.aegis.documents.domain.catalog.Facet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -113,6 +114,13 @@ public interface DocumentCatalog {
 
     /** Documents placed directly in each folder; folders without documents are absent. */
     Map<UUID, Long> documentsPerCategory();
+
+    /**
+     * For each label of {@code facet}, the folders that hold documents carrying it as an effective (applied or
+     * confirmed) label, with the number of such documents filed directly in each; trashed and unsorted documents
+     * are not counted.
+     */
+    Map<UUID, Map<UUID, Long>> documentsPerLabelAndCategory(Facet facet);
 
     long countUnsorted();
 

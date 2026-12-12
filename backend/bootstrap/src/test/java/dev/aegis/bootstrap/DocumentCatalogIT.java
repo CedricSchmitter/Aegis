@@ -6,12 +6,16 @@ import static org.awaitility.Awaitility.await;
 import dev.aegis.bootstrap.support.ApiClient;
 import dev.aegis.bootstrap.support.PostgresIT;
 import dev.aegis.documents.application.api.ProposeClassification;
+import dev.aegis.documents.application.ports.DocumentCatalog;
+import dev.aegis.documents.domain.catalog.Facet;
 import dev.aegis.identity.application.api.MemberCredentialsQuery;
 import dev.aegis.shared.Actor;
 import dev.aegis.shared.DocumentId;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -35,6 +39,9 @@ class DocumentCatalogIT extends PostgresIT {
 
     @Autowired
     MemberCredentialsQuery credentials;
+
+    @Autowired
+    DocumentCatalog catalog;
 
     private static String houseId;
     private static String invoicesId;
@@ -167,6 +174,12 @@ class DocumentCatalogIT extends PostgresIT {
                 .anySatisfy(chip -> assertThat(chip.path("builtinKey").asText()).isEqualTo("internet"));
         assertThat(labelled.path("classification").path("folderSubjects")).singleElement()
                 .satisfies(subject -> assertThat(subject.path("kind").asText()).isEqualTo("HOUSE"));
+
+        // Classifier context (issue #183): the folders that hold each organization's documents, counted in SQL.
+        assertThat(catalog.documentsPerLabelAndCategory(Facet.ORGANIZATION))
+                .containsEntry(UUID.fromString(telekomLabelId), Map.of(UUID.fromString(internetId), 1L));
+        assertThat(catalog.documentsPerLabelAndCategory(Facet.TOPIC)).doesNotContainKey(UUID.fromString(
+                telekomLabelId));
 
         ApiClient.Response staleEdit = lisa.putJson("/api/documents/" + telekomDocumentId + "/labels",
                 "{\"labelIds\":[],\"expectedVersion\":" + classificationVersion + "}");
