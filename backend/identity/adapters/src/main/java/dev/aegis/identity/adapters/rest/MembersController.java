@@ -37,6 +37,10 @@ public class MembersController {
     public record PasswordChangeRequest(@NotBlank String currentPassword, @NotBlank String newPassword) {
     }
 
+    /** The complete list of further names; an empty list removes them. */
+    public record KnownNamesRequest(@NotNull List<String> names) {
+    }
+
     @Operation(operationId = "listMembers", summary = "List all household members")
     @GetMapping
     public List<MemberDto> list(Actor actor) {
@@ -54,6 +58,13 @@ public class MembersController {
     @PutMapping("/me/appearance")
     public AppearanceDto changeAppearance(Actor actor, @Valid @RequestBody AppearanceDto body) {
         return AppearanceDto.from(preferences.changeAppearance(actor, body.toApplication()).appearance());
+    }
+
+    @Operation(operationId = "changeKnownNames",
+            summary = "Replace the further names documents use for the current member")
+    @PutMapping("/me/names")
+    public MemberDto changeKnownNames(Actor actor, @Valid @RequestBody KnownNamesRequest body) {
+        return MemberDto.from(preferences.changeKnownNames(actor, body.names()));
     }
 
     @Operation(operationId = "changePassword", summary = "Change the password of the current member")

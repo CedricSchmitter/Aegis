@@ -15,13 +15,13 @@ import java.util.Set;
  * the trash state of documents, tasks and contracts (ADR-0010); schema 9 adds whether a member is a person or the
  * household's assistant account and no longer contains the subject "both" (ADR-0017); schema 10 adds each member's
  * palette and effects preference (ADR-0019); schema 11 adds where the pages of a document created by the page editor
- * came from (ADR-0024). Older files restore without
+ * came from (ADR-0024); schema 12 adds each member's further names (ADR-0017). Older files restore without
  * the newer parts, records from files before schema 8 come back as not trashed, and a {@code HOUSEHOLD} subject of
  * an older file comes back as one subject per person.
  */
 public final class ExportFormat {
-    public static final int SCHEMA_VERSION = 11;
-    public static final Set<Integer> SUPPORTED_SCHEMA_VERSIONS = Set.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11);
+    public static final int SCHEMA_VERSION = 12;
+    public static final Set<Integer> SUPPORTED_SCHEMA_VERSIONS = Set.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12);
     public static final String MANIFEST = "manifest.json";
     public static final String DOCUMENTS_JSON = "data/documents.json";
     public static final String TASKS_JSON = "data/tasks.json";
@@ -153,8 +153,9 @@ public final class ExportFormat {
      * {@code palette} ({@code STREETKID}, {@code CORPO} or {@code NOMAD}) and {@code effects} are absent before
      * schema 10, which means Streetkid with effects on.
      */
+    /** {@code knownNames} are absent in exports written before issue #183. */
     public record MemberEntry(String id, String username, String displayName, String locale, boolean active,
-            String kind, String palette, Boolean effects) {
+            String kind, String palette, Boolean effects, List<String> knownNames) {
     }
 
     /** {@code label} is the readable name; {@code builtinKey} identifies product-owned values across instances. */

@@ -1017,6 +1017,17 @@
     }
   },
   "settings": {
+    "knownNames": {
+      "title": "Weitere Namen",
+      "hint": "Wie Briefe dich außer „{{name}}“ noch nennen, etwa mit vollem Namen oder Geburtsnamen. Die automatische Einordnung erkennt dich daran und ordnet Dokumente dir zu. Die Namen geben keine Rechte.",
+      "empty": "Noch keine weiteren Namen.",
+      "add": "Name hinzufügen",
+      "placeholder": "z. B. Vorname Geburtsname",
+      "addButton": "Hinzufügen",
+      "remove": "„{{name}}“ entfernen",
+      "removeShort": "Entfernen",
+      "saved": "Die Namen wurden gespeichert."
+    },
     "title": "Einstellungen",
     "signedInLabel": "Angemeldet als",
     "username": "Benutzername",
@@ -1449,11 +1460,11 @@
     },
     "completed": "Zuletzt eingeordnet am {{date}} mit {{model}}, angestoßen von {{name}}.",
     "flag": {
-      "POOR_OCR": "Der erkannte Text ist schlecht lesbar. Nichts wurde automatisch übernommen.",
+      "POOR_OCR": "Der erkannte Text ist schwer lesbar. Übernommen wurde nur, was wörtlich im Text belegt ist.",
       "NO_TEXT": "Im Dokument wurde kein Text erkannt. Nichts wurde automatisch übernommen.",
       "CONFLICTING_INFORMATION": "Das Dokument widerspricht sich. Nichts wurde automatisch übernommen.",
       "EMBEDDED_INSTRUCTIONS": "Das Dokument enthält Anweisungen an eine KI. Sie wurden ignoriert; nichts wurde automatisch übernommen.",
-      "MULTIPLE_DOCUMENTS": "Die Datei scheint mehrere Dokumente zu enthalten. Nichts wurde automatisch übernommen."
+      "MULTIPLE_DOCUMENTS": "Die Datei scheint mehrere Dokumente zu enthalten. Übernommen wurde nur, was wörtlich im Text belegt ist."
     },
     "titleApplied": "Titel automatisch gesetzt: „{{title}}“",
     "titleSuggested": "Vorgeschlagener Titel: „{{title}}“",
@@ -1470,6 +1481,12 @@
     },
     "evidence": "Beleg: „{{text}}“",
     "newNames": "Neue Namen, die noch nicht im Vokabular sind:",
+    "appliedValues": "Automatisch übernommen (im Text belegt):",
+    "nameCreated": "{{facet}} „{{name}}“ neu angelegt und zugeordnet",
+    "subjectApplied": "Betrifft: {{name}}",
+    "keep": "Behalten",
+    "revert": "Rückgängig",
+    "similarLabel": "Ähnlich wie das vorhandene Label „{{name}}“",
     "modelEstimate": "Einschätzung des Modells {{value}}",
     "createAndAssign": "Anlegen und zuordnen",
     "subjectSuggestions": "Vorgeschlagene Zuordnung (Betrifft):",
@@ -1491,7 +1508,7 @@
     "reprocess": "Erneut einordnen",
     "requested": "Die Einordnung wurde gestartet.",
     "costHint": "Nutzt das gemeinsame KI-Tagesbudget.",
-    "policyHint": "Übernommen wird nur, was im Text belegt ist. Eure Entscheidungen bleiben.",
+    "policyHint": "Übernommen wird nur, was im Text belegt ist, und alles lässt sich mit einem Schritt rückgängig machen. Eure Entscheidungen bleiben.",
     "history": "Frühere Ergebnisse ({{count}})",
     "analyzeSelected": "Auswahl einordnen",
     "selectionLimit": "Es können höchstens {{max}} Dokumente auf einmal eingeordnet werden.",

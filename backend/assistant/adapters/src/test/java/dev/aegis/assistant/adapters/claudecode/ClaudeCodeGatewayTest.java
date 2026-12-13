@@ -118,6 +118,20 @@ class ClaudeCodeGatewayTest {
     }
 
     @Test
+    void theCliHasNoVisionAndReadsOnlyTheTextOfAMessage() {
+        cli.answer(0, result("\"subtype\":\"success\",\"is_error\":false,\"result\":\"{\\\"status\\\":\\\"ok\\\"}\","
+                + "\"structured_output\":{\"status\":\"ok\"}," + USAGE), "");
+        ModelMessage message = new ModelMessage(ModelMessage.Role.USER, List.of(new ContentPart.Text("Return ok."),
+                new ContentPart.Image("image/jpeg", new byte[] {1, 2})), null);
+
+        gateway.complete(new ModelRequest("claude-sonnet-5-5", "You classify household documents.",
+                List.of(message), List.of(), SCHEMA, 2048, Duration.ofSeconds(30), "low"));
+
+        assertThat(gateway.supportsImages()).isFalse();
+        assertThat(cli.calls).singleElement().satisfies(call -> assertThat(call.prompt()).isEqualTo("Return ok."));
+    }
+
+    @Test
     void everyClaudeFamilyMapsToItsCliAliasAndOtherModelsPassUnchanged() {
         assertThat(ClaudeCodeGateway.cliModel("claude-opus-5-5")).isEqualTo("opus");
         assertThat(ClaudeCodeGateway.cliModel("claude-sonnet-5")).isEqualTo("sonnet");

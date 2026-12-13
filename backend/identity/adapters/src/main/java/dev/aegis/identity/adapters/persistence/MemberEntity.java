@@ -1,11 +1,18 @@
 package dev.aegis.identity.adapters.persistence;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /** JPA persistence model for members. Separate from the domain aggregate; mapped explicitly. */
@@ -38,6 +45,12 @@ public class MemberEntity {
 
     @Column(nullable = false, length = 20)
     private String kind;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "member_known_names", joinColumns = @JoinColumn(name = "member_id"))
+    @OrderColumn(name = "position")
+    @Column(name = "name", nullable = false, length = 80)
+    private List<String> knownNames = new ArrayList<>();
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -124,6 +137,17 @@ public class MemberEntity {
 
     void setKind(String kind) {
         this.kind = kind;
+    }
+
+    List<String> getKnownNames() {
+        return List.copyOf(knownNames);
+    }
+
+    void setKnownNames(List<String> names) {
+        if (!knownNames.equals(names)) {
+            knownNames.clear();
+            knownNames.addAll(names);
+        }
     }
 
     Instant getCreatedAt() {

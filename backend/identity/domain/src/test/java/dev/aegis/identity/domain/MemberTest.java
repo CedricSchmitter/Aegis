@@ -141,4 +141,32 @@ class MemberTest {
         assertThat(member.kind()).isEqualTo(MemberKind.PERSON);
         assertThat(member.displayName()).isEqualTo("Aegis Dev");
     }
+
+    @Test
+    void furtherNamesAreTrimmedDeduplicatedAndNeverRepeatTheDisplayName() {
+        Member member = Member.register(Username.of("lisa"), "Lisa", "correct-horse-1", REVERSIBLE, ProductLocale.DE,
+                Instant.EPOCH);
+
+        member.replaceKnownNames(java.util.Arrays.asList("  Lisa   Marie Beispiel ", "lisa marie beispiel", "LISA",
+                "", null, "Lisa Muster"));
+
+        assertThat(member.knownNames()).containsExactly("Lisa Marie Beispiel", "Lisa Muster");
+        member.replaceKnownNames(java.util.List.of());
+        assertThat(member.knownNames()).isEmpty();
+    }
+
+    @Test
+    void furtherNamesAreBounded() {
+        Member member = Member.register(Username.of("lisa"), "Lisa", "correct-horse-1", REVERSIBLE, ProductLocale.DE,
+                Instant.EPOCH);
+        member.replaceKnownNames(java.util.List.of("Lisa Muster"));
+
+        assertThatThrownBy(() -> member.replaceKnownNames(java.util.List.of("x".repeat(81))))
+                .hasFieldOrPropertyWithValue("code", "member.names.invalid");
+        assertThatThrownBy(() -> member.replaceKnownNames(java.util.List.of("Lisa\u0000Muster")))
+                .hasFieldOrPropertyWithValue("code", "member.names.invalid");
+        assertThatThrownBy(() -> member.replaceKnownNames(java.util.stream.IntStream.range(0, 11)
+                .mapToObj(i -> "Name " + i).toList())).hasFieldOrPropertyWithValue("code", "member.names.tooMany");
+        assertThat(member.knownNames()).as("a refused change keeps the names").containsExactly("Lisa Muster");
+    }
 }

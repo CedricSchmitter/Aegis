@@ -2,6 +2,7 @@ package dev.aegis.documents.application;
 
 import dev.aegis.documents.domain.naming.BuiltinLabelNames;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -15,9 +16,15 @@ public final class AnalysisSettings {
     private final int maxTextChars;
     private final int maxCatalogFolders;
     private final ZoneId zone;
+    private final List<String> houseAddresses;
 
     public AnalysisSettings(boolean automatic, BuiltinLabelNames.Language filenameLanguage, int maxTextChars,
             int maxCatalogFolders, ZoneId zone) {
+        this(automatic, filenameLanguage, maxTextChars, maxCatalogFolders, zone, List.of());
+    }
+
+    public AnalysisSettings(boolean automatic, BuiltinLabelNames.Language filenameLanguage, int maxTextChars,
+            int maxCatalogFolders, ZoneId zone, List<String> houseAddresses) {
         if (maxTextChars < 1_000) {
             throw new IllegalArgumentException("max text characters must be at least 1000");
         }
@@ -29,6 +36,8 @@ public final class AnalysisSettings {
         this.maxTextChars = maxTextChars;
         this.maxCatalogFolders = maxCatalogFolders;
         this.zone = Objects.requireNonNull(zone);
+        this.houseAddresses = houseAddresses.stream().filter(Objects::nonNull).map(String::strip)
+                .filter(address -> !address.isEmpty()).toList();
     }
 
     public boolean automatic() {
@@ -58,5 +67,13 @@ public final class AnalysisSettings {
 
     public ZoneId zone() {
         return zone;
+    }
+
+    /**
+     * How documents name the house, for example its street address. A house subject is applied automatically only
+     * when its quote contains one of them; without any, house subjects stay suggestions.
+     */
+    public List<String> houseAddresses() {
+        return houseAddresses;
     }
 }

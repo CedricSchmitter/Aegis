@@ -4,6 +4,7 @@ import dev.aegis.assistant.application.api.RunRequest;
 import dev.aegis.assistant.application.api.RunView;
 import dev.aegis.assistant.application.api.SourceVersion;
 import dev.aegis.assistant.application.ports.AiTool;
+import dev.aegis.assistant.application.ports.ContentPart;
 import dev.aegis.assistant.application.ports.ModelGateway;
 import dev.aegis.assistant.application.ports.ModelMessage;
 import dev.aegis.assistant.application.ports.ModelTurn;
@@ -222,6 +223,8 @@ class AiTestKit {
         final List<String> applied = new CopyOnWriteArrayList<>();
         boolean sourcesCurrent = true;
         int prepared;
+        boolean withImage;
+        final List<Boolean> imagesOffered = new CopyOnWriteArrayList<>();
 
         @Override
         public Workload workload() {
@@ -242,6 +245,20 @@ class AiTestKit {
                     List.of(ModelMessage.user("Choose one label for this document.\n" + document)),
                     Map.of("type", "object", "properties", Map.of("label", Map.of("type", "string")),
                             "required", List.of("label"), "additionalProperties", false));
+        }
+
+        @Override
+        public PreparedRun prepare(RunContext run, boolean imagesSupported) {
+            imagesOffered.add(imagesSupported);
+            PreparedRun prepared = prepare(run);
+            if (!withImage) {
+                return prepared;
+            }
+            // Deliberately added regardless of support, to show that the executor removes it for a text-only model.
+            List<ContentPart> parts = new ArrayList<>(prepared.messages().getFirst().parts());
+            parts.add(new ContentPart.Image("image/jpeg", new byte[] {1, 2, 3}));
+            return new PreparedRun(prepared.system(), List.of(new ModelMessage(ModelMessage.Role.USER, parts, null)),
+                    prepared.outputSchema());
         }
 
         @Override

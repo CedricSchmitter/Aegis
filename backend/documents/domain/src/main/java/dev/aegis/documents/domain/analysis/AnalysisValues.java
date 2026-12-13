@@ -37,15 +37,25 @@ public final class AnalysisValues {
     }
 
     /**
-     * A name that is not in the vocabulary yet (an organization or topic). It never becomes a label on its own; a
-     * member accepting it creates or reuses the label. {@code labelId} is set once accepted.
+     * A name that is not in the vocabulary yet (an organization or topic). A suggestion until a member accepts it,
+     * which creates or reuses the label; a confident organization without a similar label is created and assigned by
+     * the run ({@link Decision#APPLIED}, {@code runRef} names that run). {@code labelId} is set once the label exists.
+     * {@code similarLabelId} names an existing label that probably means the same, which kept the name a suggestion.
      */
     public record LabelCandidate(Facet facet, String name, String evidence, Double confidence, Decision decision,
-            LabelId labelId, MemberId decidedBy, Instant decidedAt) {
+            LabelId labelId, MemberId decidedBy, Instant decidedAt, String runRef, LabelId similarLabelId) {
         public LabelCandidate {
             Objects.requireNonNull(facet, "facet");
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(decision, "decision");
+            if (decision == Decision.APPLIED && (labelId == null || runRef == null)) {
+                throw new IllegalArgumentException("an applied name needs its label and run");
+            }
+        }
+
+        public LabelCandidate(Facet facet, String name, String evidence, Double confidence, Decision decision,
+                LabelId labelId, MemberId decidedBy, Instant decidedAt) {
+            this(facet, name, evidence, confidence, decision, labelId, decidedBy, decidedAt, null, null);
         }
 
         public String matchKey() {
@@ -53,20 +63,32 @@ public final class AnalysisValues {
         }
 
         LabelCandidate decided(Decision next, LabelId label, MemberId by, Instant at) {
-            return new LabelCandidate(facet, name, evidence, confidence, next, label, by, at);
+            return new LabelCandidate(facet, name, evidence, confidence, next, label, by, at, runRef,
+                    similarLabelId);
         }
     }
 
-    /** A proposed subject association (the house or a person). Always a suggestion; subjects concern people. */
+    /**
+     * A proposed subject association (the house or a person). A suggestion unless its quote names the subject, in
+     * which case the run added it ({@link Decision#APPLIED}, {@code runRef} names that run).
+     */
     public record SubjectSuggestion(Subject subject, Double confidence, String evidence, Decision decision,
-            MemberId decidedBy, Instant decidedAt) {
+            MemberId decidedBy, Instant decidedAt, String runRef) {
         public SubjectSuggestion {
             Objects.requireNonNull(subject, "subject");
             Objects.requireNonNull(decision, "decision");
+            if (decision == Decision.APPLIED && runRef == null) {
+                throw new IllegalArgumentException("an applied subject needs its run");
+            }
+        }
+
+        public SubjectSuggestion(Subject subject, Double confidence, String evidence, Decision decision,
+                MemberId decidedBy, Instant decidedAt) {
+            this(subject, confidence, evidence, decision, decidedBy, decidedAt, null);
         }
 
         SubjectSuggestion decided(Decision next, MemberId by, Instant at) {
-            return new SubjectSuggestion(subject, confidence, evidence, next, by, at);
+            return new SubjectSuggestion(subject, confidence, evidence, next, by, at, runRef);
         }
     }
 

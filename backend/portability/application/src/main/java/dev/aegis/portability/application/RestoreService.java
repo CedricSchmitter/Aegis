@@ -218,7 +218,7 @@ public class RestoreService implements RestoreExport {
                         Base64.getUrlEncoder().withoutPadding().encodeToString(secret),
                         entry.locale() == null ? ProductLocale.defaultLocale() : ProductLocale.valueOf(entry.locale()),
                         entry.kind() == null ? MemberKind.PERSON : MemberKind.valueOf(entry.kind()),
-                        appearance(entry)));
+                        appearance(entry), entry.knownNames() == null ? List.of() : entry.knownNames()));
                 warnings.add("created member '" + entry.username()
                         + "' with an unknown random password; set a password through provisioning before use");
                 byUsername.clear();

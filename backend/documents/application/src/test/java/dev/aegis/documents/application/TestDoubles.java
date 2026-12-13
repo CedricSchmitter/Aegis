@@ -91,14 +91,20 @@ final class TestDoubles {
     /** The persons of the household; the assistant account is never one of them (ADR-0017). */
     static final class Persons implements dev.aegis.documents.application.ports.HouseholdPersons {
         final List<MemberId> persons = new ArrayList<>();
+        final java.util.Map<MemberId, List<String>> names = new java.util.HashMap<>();
 
         Persons(MemberId... ids) {
             persons.addAll(List.of(ids));
         }
 
+        Persons named(MemberId id, String... known) {
+            names.put(id, List.of(known));
+            return this;
+        }
+
         @Override
-        public List<MemberId> persons() {
-            return List.copyOf(persons);
+        public List<Person> named() {
+            return persons.stream().map(id -> new Person(id, names.getOrDefault(id, List.of()))).toList();
         }
     }
 

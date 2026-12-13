@@ -166,14 +166,16 @@ public class JdbcDocumentAnalysisRepository implements DocumentAnalysisRepositor
             candidates.add(new LabelCandidate(Facet.valueOf(text(c, "facet")), text(c, "name"), text(c, "evidence"),
                     number(c, "confidence"), Decision.valueOf(text(c, "decision")),
                     Optional.ofNullable(text(c, "labelId")).map(v -> new LabelId(UUID.fromString(v))).orElse(null),
-                    memberOf(text(c, "decidedBy")), instant(text(c, "decidedAt"))));
+                    memberOf(text(c, "decidedBy")), instant(text(c, "decidedAt")), text(c, "runRef"),
+                    Optional.ofNullable(text(c, "similarLabelId")).map(v -> new LabelId(UUID.fromString(v)))
+                            .orElse(null)));
         }
         List<SubjectSuggestion> subjects = new ArrayList<>();
         for (Map<String, Object> x : json.readValue(rs.getString("subjects_json"), ROWS)) {
             subjects.add(new SubjectSuggestion(new Subject(SubjectKind.valueOf(text(x, "kind")),
                     memberOf(text(x, "memberId"))), number(x, "confidence"), text(x, "evidence"),
                     Decision.valueOf(text(x, "decision")), memberOf(text(x, "decidedBy")),
-                    instant(text(x, "decidedAt"))));
+                    instant(text(x, "decidedAt")), text(x, "runRef")));
         }
         List<GeneratedValues> history = new ArrayList<>();
         for (Map<String, Object> h : json.readValue(rs.getString("history_json"), ROWS)) {
@@ -213,6 +215,8 @@ public class JdbcDocumentAnalysisRepository implements DocumentAnalysisRepositor
         row.put("labelId", c.labelId() == null ? null : c.labelId().toString());
         row.put("decidedBy", c.decidedBy() == null ? null : c.decidedBy().toString());
         row.put("decidedAt", c.decidedAt() == null ? null : c.decidedAt().toString());
+        row.put("runRef", c.runRef());
+        row.put("similarLabelId", c.similarLabelId() == null ? null : c.similarLabelId().toString());
         return row;
     }
 
@@ -225,6 +229,7 @@ public class JdbcDocumentAnalysisRepository implements DocumentAnalysisRepositor
         row.put("decision", x.decision().name());
         row.put("decidedBy", x.decidedBy() == null ? null : x.decidedBy().toString());
         row.put("decidedAt", x.decidedAt() == null ? null : x.decidedAt().toString());
+        row.put("runRef", x.runRef());
         return row;
     }
 

@@ -65,6 +65,12 @@ public class AnthropicModelGateway implements ModelGateway, DisposableBean {
         return keyFile.read().isPresent();
     }
 
+    /** Every Claude model of the Messages API reads images. */
+    @Override
+    public boolean supportsImages() {
+        return true;
+    }
+
     @Override
     public String credentialRevision() {
         return keyFile.revision();

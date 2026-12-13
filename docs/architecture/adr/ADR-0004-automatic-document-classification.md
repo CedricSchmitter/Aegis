@@ -1,6 +1,7 @@
 # ADR-0004: Automatic document classification and readable filenames
 
-Status: accepted (implemented for issue #23). Date: 2026-09-18.
+Status: accepted (implemented for issue #23; application policy relaxed for issue #183 on 2026-12-12). Date:
+2026-09-18.
 
 ## Context
 
@@ -70,12 +71,31 @@ document without any effective label (for example an unreadable scan) until a me
 - The workload handler `DocumentClassificationHandler` (assistant context, `DOCUMENT_CLASSIFICATION`) makes one
   structured model call without tools. Sources are the classification version and the analysis generation of
   the document; `prepare` stops before any model call when the classification already changed.
-- The prompt lists the active vocabulary (ids, facets, built-in keys or names, aliases), the active members'
-  display names and ids, the document's current labels and the archive's OCR text (at most
-  `aegis.documents.analysis.max-text-chars`, default 20,000, cut visibly). Title, upload filename and text are
+- The prompt lists the active vocabulary (ids, facets, built-in keys or names, aliases), the active persons'
+  ids, display names and further names ([ADR-0017](ADR-0017-persons-and-the-assistant-account.md), decision 7),
+  the document's current labels and the archive's OCR text (at most `aegis.documents.analysis.max-text-chars`,
+  default 20,000, cut visibly). Title, upload filename and text are
   framed with `UntrustedContent`; the system prompt tells the model to report instructions aimed at an AI as the
   `EMBEDDED_INSTRUCTIONS` flag and to classify by content. The model cannot write anything: its answer only feeds
   `AutomaticClassification.assess` and `apply`.
+- **Related context (issue #183).** The catalog prefix also lists, for each active organization, the folders that
+  hold documents carrying it as an applied or confirmed label (at most three per organization, most documents
+  first, at most 150 organizations, ordered by normalized name), so a document can be filed next to related ones.
+  After the prefix and before the document, the prompt lists up to eight existing organizations the text probably
+  names in another spelling (`LabelSimilarity.mentions`: a name or alias found as words, an OCR variant within a
+  small edit distance, or the leading words of a longer name that no other organization starts with). That list
+  carries only catalog values (label id, name, the matching name or alias), never document text, so it needs no
+  untrusted framing; the system prompt tells the model to use such a label id instead of a new name. The prefix
+  (vocabulary, persons, folder tree, organization folders) is built in a deterministic order and stays cacheable;
+  everything document-specific comes after it.
+- **Page previews (issue #183).** When the archive text holds no or little text (`NONE` or `LITTLE`, the measure of
+  the archive text check) and the provider's gateway reports `supportsImages()` (the Anthropic API does, the
+  subscription CLI does not), the message carries JPEG previews of the first two pages (long side 1,200 pixels, at
+  most 1 MB each and 1.5 MB together) after a note that they are as untrusted as the text. The executor removes
+  images for any gateway without vision, and counts each image in its cost estimate
+  ([ADR-0027](ADR-0027-household-cost-limits-per-workload.md)). A page that cannot be rendered is left out and the run
+  classifies by the text. Quotes read from an image are not in the OCR text, so they never pass the evidence check:
+  what the model reads from a page stays a suggestion, and `NO_TEXT` still blocks every automatic value.
 - The effect key is `document-classification:<id>:g<generation>`. The completion transaction checks that the
   classification version and the generation are unchanged (`sourcesCurrent`), claims the effect in the ledger and
   applies the assessment through `AutomaticClassification.apply`, which refuses a stale generation or
@@ -91,30 +111,51 @@ document without any effective label (for example an unreadable scan) until a me
 ### Application policy
 
 Model confidence is the model's own estimate, not a calibrated probability, so it is only one of several
-conditions (`ClassificationPolicy`):
+conditions (`ClassificationPolicy`). Issue #183 found that members accepted almost every suggestion of a run over
+32 real documents; the review cards came from this policy, not from wrong answers. The policy therefore applies
+evidenced values and keeps a suggestion only where a member's judgment adds something:
 
 | Output | Applied without review when | Otherwise |
 |---|---|---|
-| Document type, organization, topic | the value resolves to an active vocabulary entry (by id, name or alias, then merge redirect), the confidence is at least 0.85, a verbatim quote from the text supports it, and no doubt flag is set; at most three topics | `SUGGESTED` label (ADR-0002); retired or wrong-facet ids are dropped |
-| Unknown organization or topic | never created automatically | offered as a new-name suggestion when quoted and at least 0.6; accepting creates or reuses the label and assigns it as a member decision |
-| Title | a filename-derived title is still unchanged when the result is applied, and no doubt flag is set; applied at most once | suggestion; a title a member chose or a title generated earlier is never replaced |
+| Document type, organization, topic | the value resolves to an active vocabulary entry (by id, name or alias, then merge redirect), the confidence is at least 0.85, a verbatim quote from the text supports it, and no blocking flag is set; at most three topics | `SUGGESTED` label (ADR-0002); retired or wrong-facet ids are dropped |
+| Unknown organization | created and assigned when the confidence is at least 0.9, a verbatim quote supports it, no blocking flag is set and no active label or alias of the facet is similar (`LabelSimilarity`) | new-name suggestion when quoted and at least 0.6; a similar label is named on the suggestion; accepting creates or reuses the label and assigns it as a member decision |
+| Unknown topic | never created automatically | new-name suggestion as above |
+| Title | a filename-derived title is still unchanged when the result is applied, and no blocking flag is set; applied at most once | suggestion; a title a member chose or a title generated earlier is never replaced |
 | Issue date | its quote is document text and spells out that date (German or English notations), not in the future beyond one year and not before 1900 | `UNVERIFIED`, `CONFLICTING` or `UNKNOWN`; never used in names |
-| Subjects (house, household, member) | never | suggestion with quote; accepting adds the subject |
+| Subject (house or person) | the quote is verified in the text, the confidence is at least 0.85, no blocking flag is set, and the quote names the subject: the person's display name or one of their further names as whole words, or one of the configured house addresses (`aegis.documents.analysis.house-addresses`, empty by default) | suggestion with quote; accepting adds the subject |
 
-Doubt flags (`POOR_OCR`, `NO_TEXT` including an empty OCR text, `CONFLICTING_INFORMATION`,
-`EMBEDDED_INSTRUCTIONS`, `MULTIPLE_DOCUMENTS`) turn every value into a suggestion. Member decisions survive later
-runs: confirmed, rejected and manual labels are never changed (ADR-0002), an earlier automatic suggestion is not
-upgraded by a later run, a rejected title, name or subject is not proposed again, and the filename override is
-never touched by a run. Reverting an applied title restores the previous title as a member decision.
+**Similar names.** Two names are similar when they are equal after removing case, diacritics and punctuation, when
+the words of one appear in order in the other ("Telekom" and "Telekom Deutschland GmbH"), when one compact form
+of at least five letters contains the other, or when they differ by at most one edit (two for compact forms longer
+than ten letters) and every differing word is itself at least five letters long, which keeps "Stadtwerke Bonn" and
+"Stadtwerke Köln" apart. The rule errs towards similar: a false match only leaves a suggestion, a missed one creates a
+duplicate label. The check runs again under the exclusive catalog lock when the result is applied, so a label
+created in the meantime is not duplicated.
+
+**Graded doubt flags.** `EMBEDDED_INSTRUCTIONS`, `CONFLICTING_INFORMATION` and `NO_TEXT` (including an empty OCR
+text) block every automatic value: labels, new organizations, subjects, title and placement stay suggestions.
+`POOR_OCR` and `MULTIPLE_DOCUMENTS` only block values without a verified quote; since every applied label, name,
+subject and placement needs one, they no longer turn evidenced values into suggestions, and a generated title still
+replaces a filename-derived title. The flags stay visible on the document. A result with any flag that leaves the
+document without an effective label still needs review.
+
+**Unchanged guarantees.** Member decisions survive later runs: confirmed, rejected and manual labels are never
+changed (ADR-0002), an earlier automatic suggestion is not upgraded by a later run, a rejected or reverted title,
+name or subject is not proposed or applied again, and the filename override is never touched by a run. Every
+automatic value keeps origin `AUTOMATIC` (labels) or decision `APPLIED` (names, subjects, title) with the run
+reference and the model's confidence, and a member reverts it in one step: reverting an applied title restores the
+previous title, reverting an applied subject removes it from the document, and reverting a created organization
+removes the assignment and deletes the label again when no document, folder or merge uses it. Keeping such a value
+confirms it. The thresholds live in `ClassificationPolicy` with plain-Java tests, not in the prompt.
 
 ### Readable filenames
 
 `FriendlyFilename` renders `<document-date>_<correspondent>_<document-type>_<short-topic>_<stable-id>.<extension>`,
 for example `2026-09-17_Telekom_Rechnung_Internet_a1b2c3d4.pdf`:
 
-- The date is only the evidenced issue date of a result without doubt flags; organization and type are the
-  document's **effective** labels (own applied or confirmed values, or a folder-implied type); the short topic comes
-  from a result without doubt flags. Unknown parts are left out. Without any part, the display title and then the
+- The date is only the evidenced issue date of a result without a blocking flag; organization and type are the
+  document's **effective** labels (own applied or confirmed values, or a folder-implied type); the short topic,
+  which carries no quote, comes only from a result without any doubt flag. Unknown parts are left out. Without any part, the display title and then the
   word `document` describe the file.
 - Built-in types and topics use one household naming language (`aegis.documents.analysis.filename-language`,
   default `DE`), never the viewer's UI language, so switching languages does not rename files. Renaming or merging
@@ -153,6 +194,9 @@ count as chosen by a member.
   can request it again.
 - The document list shows analysis badges for waiting, running, review, failed and unavailable states; a central
   review inbox is issue #50.
-- Automatic subject associations and new labels always need a member; there is no auto-create policy yet.
-- Evidence matching is literal after folding width, case, whitespace and soft hyphens; poor OCR therefore tends to
-  produce suggestions rather than applied values, which is intended.
+- A run may add subjects and create organization labels. Both are visible on the document as applied by the run,
+  with their quote, and can be kept or undone; the review inbox only lists what still needs a decision.
+- House subjects are applied only once the household configures the house's addresses; until then they stay
+  suggestions.
+- Evidence matching is literal after folding width, case, whitespace and soft hyphens; values whose quote poor OCR
+  garbled therefore stay suggestions, which is intended.

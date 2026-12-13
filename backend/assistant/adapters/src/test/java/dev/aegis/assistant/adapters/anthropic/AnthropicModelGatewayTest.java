@@ -125,6 +125,27 @@ class AnthropicModelGatewayTest {
     }
 
     @Test
+    void pageImagesAreSentAsBase64ImageBlocksAfterTheirText() throws Exception {
+        respond(200, OK);
+        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x00, 0x11};
+        ModelMessage message = new ModelMessage(ModelMessage.Role.USER, List.of(new ContentPart.Text("Classify."),
+                new ContentPart.Text("Page previews follow."), new ContentPart.Image("image/jpeg", jpeg)), null);
+
+        assertThat(gateway.supportsImages()).isTrue();
+        gateway.complete(new ModelRequest("claude-haiku-4-5", "You are a test.", List.of(message), List.of(), SCHEMA,
+                256, Duration.ofSeconds(5), null));
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> body = json.readValue(exchanges.peek().body(), Map.class);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> content = (List<Map<String, Object>>) ((List<Map<String, Object>>) body.get(
+                "messages")).getFirst().get("content");
+        assertThat(content).extracting(block -> block.get("type")).containsExactly("text", "text", "image");
+        assertThat(content.get(2).get("source")).isEqualTo(Map.of("type", "base64", "media_type", "image/jpeg",
+                "data", java.util.Base64.getEncoder().encodeToString(jpeg)));
+    }
+
+    @Test
     void toolCallsAreReadAndTheAssistantTurnIsEchoedUnchanged() throws Exception {
         respond(200, """
                 {"id":"msg_2","type":"message","role":"assistant","model":"claude-haiku-4-5-20251001",

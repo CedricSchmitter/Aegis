@@ -41,9 +41,12 @@ public class JpaMemberRepository implements MemberRepository {
     public void save(Member member) {
         MemberEntity entity = jpa.findById(member.id().value()).orElse(null);
         if (entity == null) {
-            jpa.save(new MemberEntity(member.id().value(), member.username().value(), member.displayName(),
-                    member.passwordHash().value(), member.locale().name(), member.appearance().palette().name(),
-                    member.appearance().effects(), member.isActive(), member.kind().name(), member.createdAt()));
+            MemberEntity created = new MemberEntity(member.id().value(), member.username().value(),
+                    member.displayName(), member.passwordHash().value(), member.locale().name(),
+                    member.appearance().palette().name(), member.appearance().effects(), member.isActive(),
+                    member.kind().name(), member.createdAt());
+            created.setKnownNames(member.knownNames());
+            jpa.save(created);
             return;
         }
         entity.setDisplayName(member.displayName());
@@ -53,6 +56,7 @@ public class JpaMemberRepository implements MemberRepository {
         entity.setEffectsEnabled(member.appearance().effects());
         entity.setActive(member.isActive());
         entity.setKind(member.kind().name());
+        entity.setKnownNames(member.knownNames());
         jpa.save(entity);
     }
 
@@ -61,6 +65,6 @@ public class JpaMemberRepository implements MemberRepository {
                 entity.getDisplayName(), new PasswordHash(entity.getPasswordHash()),
                 ProductLocale.valueOf(entity.getLocale()),
                 new Appearance(Palette.valueOf(entity.getPalette()), entity.isEffectsEnabled()), entity.isActive(),
-                MemberKind.valueOf(entity.getKind()), entity.getCreatedAt());
+                MemberKind.valueOf(entity.getKind()), entity.getKnownNames(), entity.getCreatedAt());
     }
 }

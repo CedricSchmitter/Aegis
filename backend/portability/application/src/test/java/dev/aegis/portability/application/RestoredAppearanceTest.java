@@ -12,21 +12,21 @@ class RestoredAppearanceTest {
 
     @Test
     void schemaTenCarriesPaletteAndEffects() {
-        MemberEntry entry = new MemberEntry("id", "lisa", "Lisa", "DE", true, "PERSON", "NOMAD", false);
+        MemberEntry entry = new MemberEntry("id", "lisa", "Lisa", "DE", true, "PERSON", "NOMAD", false, null);
 
         assertThat(RestoreService.appearance(entry)).isEqualTo(new MemberAppearance(Palette.NOMAD, false));
     }
 
     @Test
     void filesBeforeSchemaTenRestoreStreetkidWithEffectsOn() {
-        MemberEntry entry = new MemberEntry("id", "lisa", "Lisa", "DE", true, "PERSON", null, null);
+        MemberEntry entry = new MemberEntry("id", "lisa", "Lisa", "DE", true, "PERSON", null, null, null);
 
         assertThat(RestoreService.appearance(entry)).isEqualTo(MemberAppearance.DEFAULT);
     }
 
     @Test
     void anUnknownPaletteIsALookAndFallsBackInsteadOfFailingTheRestore() {
-        MemberEntry entry = new MemberEntry("id", "lisa", "Lisa", "DE", true, "PERSON", "NEON", false);
+        MemberEntry entry = new MemberEntry("id", "lisa", "Lisa", "DE", true, "PERSON", "NEON", false, null);
 
         assertThat(RestoreService.appearance(entry)).isEqualTo(new MemberAppearance(Palette.STREETKID, false));
     }

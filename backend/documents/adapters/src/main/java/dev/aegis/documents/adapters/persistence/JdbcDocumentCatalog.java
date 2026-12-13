@@ -1,6 +1,7 @@
 package dev.aegis.documents.adapters.persistence;
 
 import dev.aegis.documents.application.ports.DocumentCatalog;
+import dev.aegis.documents.domain.catalog.Facet;
 import dev.aegis.shared.DocumentId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -125,6 +126,25 @@ public class JdbcDocumentCatalog implements DocumentCatalog {
                  WHERE dc.category_id IS NOT NULL AND d.trashed_at IS NULL
                  GROUP BY dc.category_id""").query((rs, row) -> {
             counts.put(rs.getObject("category_id", UUID.class), rs.getLong("total"));
+            return Boolean.TRUE;
+        }).list();
+        return counts;
+    }
+
+    @Override
+    public Map<UUID, Map<UUID, Long>> documentsPerLabelAndCategory(Facet facet) {
+        Map<UUID, Map<UUID, Long>> counts = new LinkedHashMap<>();
+        jdbc.sql("""
+                SELECT dl.label_id, dc.category_id, count(*) AS total
+                  FROM document_labels dl
+                  JOIN labels l ON l.id = dl.label_id
+                  JOIN document_classifications dc ON dc.document_id = dl.document_id
+                  JOIN documents d ON d.id = dl.document_id
+                 WHERE l.facet = :facet AND dl.review_state IN ('APPLIED', 'CONFIRMED')
+                   AND dc.category_id IS NOT NULL AND d.trashed_at IS NULL
+                 GROUP BY dl.label_id, dc.category_id""").param("facet", facet.name()).query((rs, row) -> {
+            counts.computeIfAbsent(rs.getObject("label_id", UUID.class), key -> new LinkedHashMap<>())
+                    .put(rs.getObject("category_id", UUID.class), rs.getLong("total"));
             return Boolean.TRUE;
         }).list();
         return counts;

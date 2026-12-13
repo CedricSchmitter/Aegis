@@ -342,6 +342,7 @@ class ChatReferenceLiveTest {
                 for (ContentPart part : message.parts()) {
                     size += switch (part) {
                         case ContentPart.Text text -> text.text().length();
+                        case ContentPart.Image image -> image.size();
                         case ContentPart.ToolCall call -> call.name().length() + JsonText.write(call.input()).length();
                         case ContentPart.ToolResult result -> result.content().length();
                     };

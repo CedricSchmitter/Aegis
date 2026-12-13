@@ -1017,6 +1017,17 @@
     }
   },
   "settings": {
+    "knownNames": {
+      "title": "Further names",
+      "hint": "How letters call you besides “{{name}}”, for example your full name or birth name. Automatic classification recognizes you by them and assigns documents to you. The names grant no rights.",
+      "empty": "No further names yet.",
+      "add": "Add a name",
+      "placeholder": "e.g. first name and birth name",
+      "addButton": "Add",
+      "remove": "Remove “{{name}}”",
+      "removeShort": "Remove",
+      "saved": "The names were saved."
+    },
     "title": "Settings",
     "signedInLabel": "Signed in as",
     "username": "Username",
@@ -1449,11 +1460,11 @@
     },
     "completed": "Last classified on {{date}} with {{model}}, started by {{name}}.",
     "flag": {
-      "POOR_OCR": "The recognized text is hard to read. Nothing was applied automatically.",
+      "POOR_OCR": "The recognized text is hard to read. Only values quoted verbatim from the text were applied.",
       "NO_TEXT": "No text was recognized in the document. Nothing was applied automatically.",
       "CONFLICTING_INFORMATION": "The document contradicts itself. Nothing was applied automatically.",
       "EMBEDDED_INSTRUCTIONS": "The document contains instructions aimed at an AI. They were ignored; nothing was applied automatically.",
-      "MULTIPLE_DOCUMENTS": "The file seems to contain several documents. Nothing was applied automatically."
+      "MULTIPLE_DOCUMENTS": "The file seems to contain several documents. Only values quoted verbatim from the text were applied."
     },
     "titleApplied": "Title set automatically: “{{title}}”",
     "titleSuggested": "Suggested title: “{{title}}”",
@@ -1470,6 +1481,12 @@
     },
     "evidence": "Evidence: “{{text}}”",
     "newNames": "New names that are not in the vocabulary yet:",
+    "appliedValues": "Applied automatically (quoted in the text):",
+    "nameCreated": "Created and assigned {{facet}} “{{name}}”",
+    "subjectApplied": "Concerns: {{name}}",
+    "keep": "Keep",
+    "revert": "Undo",
+    "similarLabel": "Similar to the existing label “{{name}}”",
     "modelEstimate": "estimated by the model at {{value}}",
     "createAndAssign": "Create and assign",
     "subjectSuggestions": "Suggested association (about):",
@@ -1491,7 +1508,7 @@
     "reprocess": "Classify again",
     "requested": "Classification has started.",
     "costHint": "Uses the shared daily AI budget.",
-    "policyHint": "Only what the text evidences is applied. Your decisions stay.",
+    "policyHint": "Only what the text shows is applied, and every value can be undone in one step. Your decisions stay.",
     "history": "Earlier results ({{count}})",
     "analyzeSelected": "Classify selection",
     "selectionLimit": "At most {{max}} documents can be classified at once.",

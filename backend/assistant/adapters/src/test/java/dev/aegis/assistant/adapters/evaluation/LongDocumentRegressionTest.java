@@ -162,6 +162,7 @@ class LongDocumentRegressionTest {
             for (ContentPart part : message.parts()) {
                 size += switch (part) {
                     case ContentPart.Text text -> text.text().length();
+                    case ContentPart.Image image -> image.size();
                     case ContentPart.ToolCall call -> JsonText.write(call.input()).length();
                     case ContentPart.ToolResult result -> result.content().length();
                 };

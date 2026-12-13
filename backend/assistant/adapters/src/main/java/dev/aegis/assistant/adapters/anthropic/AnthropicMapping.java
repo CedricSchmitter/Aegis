@@ -1,8 +1,10 @@
 package dev.aegis.assistant.adapters.anthropic;
 
 import com.anthropic.core.JsonValue;
+import com.anthropic.models.messages.Base64ImageSource;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.ContentBlockParam;
+import com.anthropic.models.messages.ImageBlockParam;
 import com.anthropic.models.messages.JsonOutputFormat;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
@@ -21,6 +23,7 @@ import dev.aegis.assistant.application.ports.ModelTurn;
 import dev.aegis.assistant.application.ports.ToolSpec;
 import dev.aegis.assistant.domain.TokenUsage;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +76,10 @@ final class AnthropicMapping {
             blocks.add(switch (part) {
                 case ContentPart.Text text ->
                         ContentBlockParam.ofText(TextBlockParam.builder().text(text.text()).build());
+                case ContentPart.Image image -> ContentBlockParam.ofImage(ImageBlockParam.builder()
+                        .source(Base64ImageSource.builder().mediaType(Base64ImageSource.MediaType.of(image.mediaType()))
+                                .data(Base64.getEncoder().encodeToString(image.data())).build())
+                        .build());
                 case ContentPart.ToolCall call -> ContentBlockParam.ofToolUse(ToolUseBlockParam.builder()
                         .id(call.id()).name(call.name())
                         .input(ToolUseBlockParam.Input.builder().putAllAdditionalProperties(values(call.input()))

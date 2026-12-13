@@ -394,7 +394,7 @@ class ExportServiceTest {
         service.export(new Actor(anna));
 
         String data = new String(store.staged.get(ExportFormat.DOCUMENTS_JSON), StandardCharsets.UTF_8);
-        assertThat(data).contains("schemaVersion=11")
+        assertThat(data).contains("schemaVersion=12")
                 .contains("derivedFrom=DerivationEntry[pageEditId=" + pageEdit + ", createdBy=" + anna
                         + ", createdAt=" + NOW + ", ranges=[DerivationRangeEntry[firstPage=1, lastPage=2, "
                         + "sourceKind=DOCUMENT, sourceDocumentId=" + source + ", firstSourcePage=3, "

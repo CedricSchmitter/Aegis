@@ -44,13 +44,52 @@ public interface AutomaticClassification {
     }
 
     /**
+     * Folders that already hold documents of one organization (issue #183): trusted catalog context, so the
+     * classifier can file a document next to related ones even when its own text does not say where it belongs.
+     */
+    record OrganizationFolders(UUID labelId, String name, List<FolderUse> folders) {
+        public OrganizationFolders {
+            folders = List.copyOf(folders);
+        }
+    }
+
+    /** A folder and how many of the organization's documents are filed directly in it. */
+    record FolderUse(UUID folderId, List<String> path, long documents) {
+        public FolderUse {
+            path = List.copyOf(path);
+        }
+    }
+
+    /**
+     * An existing entry that the document's text probably names, perhaps in another spelling. Only catalog values
+     * are carried: the entry and the name or alias that matched, never the text itself.
+     */
+    record SimilarLabel(UUID labelId, String facet, String name, String spelling) {
+    }
+
+    /**
      * What the classifier analyzes. {@code text} is the archive's OCR text (untrusted; may be empty or cut to
      * {@code maxTextChars}); {@code labels} are the document's own effective labels and pending suggestions.
+     * {@code textRecognition} is how much text the whole OCR text holds ({@code NONE}, {@code LITTLE} or
+     * {@code RECOGNIZED}, the measure of the archive text check), so a page image can stand in when it is little.
      */
     record Input(DocumentId id, int generation, long classificationVersion, String title, String titleOrigin,
             String originalFilename, String text, boolean textTruncated, List<VocabularyEntry> vocabulary,
             FolderCatalog folders, List<String> currentFolderPath, List<LabelChip> labels,
-            List<SubjectView> subjects) {
+            List<SubjectView> subjects, List<OrganizationFolders> organizationFolders,
+            List<SimilarLabel> similarLabels, String textRecognition) {
+        public Input {
+            organizationFolders = List.copyOf(organizationFolders);
+            similarLabels = List.copyOf(similarLabels);
+        }
+
+        public Input(DocumentId id, int generation, long classificationVersion, String title, String titleOrigin,
+                String originalFilename, String text, boolean textTruncated, List<VocabularyEntry> vocabulary,
+                FolderCatalog folders, List<String> currentFolderPath, List<LabelChip> labels,
+                List<SubjectView> subjects) {
+            this(id, generation, classificationVersion, title, titleOrigin, originalFilename, text, textTruncated,
+                    vocabulary, folders, currentFolderPath, labels, subjects, List.of(), List.of(), "RECOGNIZED");
+        }
     }
 
     /** A label named by the model: an existing entry by id, or a name (resolved through names and aliases). */
@@ -90,7 +129,16 @@ public interface AutomaticClassification {
     record LabelDecision(UUID labelId, String facet, Double confidence, boolean evidenced, boolean apply) {
     }
 
-    record CandidateDecision(String facet, String name, String evidence, Double confidence) {
+    /**
+     * A name the vocabulary does not know. {@code apply} means the policy lets the run create and assign it;
+     * {@code similarLabelId} names an existing label that probably means the same and keeps it a suggestion.
+     */
+    record CandidateDecision(String facet, String name, String evidence, Double confidence, boolean apply,
+            UUID similarLabelId) {
+    }
+
+    /** A subject the model named, with the policy decision whether the run adds it. */
+    record SubjectDecision(String kind, MemberId memberId, Double confidence, String evidence, boolean apply) {
     }
 
     record DateDecision(String value, String evidence, String status) {
@@ -110,7 +158,7 @@ public interface AutomaticClassification {
     /** The policy's verdict on a proposal; applied as a whole by {@link #apply}. */
     record Assessment(DocumentId id, int generation, long classificationVersion, String analyzedTitle, String title,
             List<LabelDecision> labels, UUID correspondentLabelId, DateDecision documentDate, String shortTopic,
-            List<String> flags, List<CandidateDecision> candidates, List<SubjectClaim> subjects,
+            List<String> flags, List<CandidateDecision> candidates, List<SubjectDecision> subjects,
             PlacementDecision placement) {
         public Assessment {
             labels = List.copyOf(labels);

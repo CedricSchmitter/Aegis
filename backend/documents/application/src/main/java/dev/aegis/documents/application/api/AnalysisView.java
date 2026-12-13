@@ -40,11 +40,17 @@ public record AnalysisView(String state, int generation, String trigger, MemberI
             List.of(), 0);
 
     /** A name that is not in the vocabulary yet. {@code key} identifies it in accept/reject commands. */
+    /**
+     * A new name. {@code decision} {@code APPLIED} means the run created and assigned the label, {@code runRef} names
+     * that run; {@code similarLabelId} names an existing label that kept the name a suggestion.
+     */
     public record Candidate(String key, String facet, String name, String evidence, Double confidence,
-            String decision, UUID labelId) {
+            String decision, UUID labelId, String runRef, UUID similarLabelId) {
     }
 
-    public record SubjectSuggestion(SubjectView subject, String evidence, Double confidence, String decision) {
+    /** A subject; {@code decision} {@code APPLIED} means the run added it, {@code runRef} names that run. */
+    public record SubjectSuggestion(SubjectView subject, String evidence, Double confidence, String decision,
+            String runRef) {
     }
 
     /** Values an earlier run generated. */

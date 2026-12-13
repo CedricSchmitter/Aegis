@@ -35,7 +35,8 @@ final class ToolProtocol {
     static boolean singlePrompt(ModelRequest request) {
         return request.tools().isEmpty() && request.messages().stream()
                 .allMatch(message -> message.role() == ModelMessage.Role.USER
-                        && message.parts().stream().allMatch(ContentPart.Text.class::isInstance));
+                        && message.parts().stream().allMatch(part -> part instanceof ContentPart.Text
+                                || part instanceof ContentPart.Image));
     }
 
     static String system(ModelRequest request) {
@@ -73,6 +74,8 @@ final class ToolProtocol {
             for (ContentPart part : message.parts()) {
                 switch (part) {
                     case ContentPart.Text text -> texts.add(text.text());
+                    // The CLI path reads text only; the executor already removes images for it.
+                    case ContentPart.Image image -> { }
                     case ContentPart.ToolCall call -> calls.add(Map.of("id", call.id(), "name", call.name(),
                             "input", call.input()));
                     case ContentPart.ToolResult result -> results.add(Map.of("callId", result.callId(),

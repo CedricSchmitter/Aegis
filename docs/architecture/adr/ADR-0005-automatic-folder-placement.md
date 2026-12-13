@@ -109,8 +109,8 @@ An extension of `ClassificationPolicy` (ADR-0004 style): a document is filed **w
 
 - the target is an **existing** folder,
 - the document is still in Unsorted and no member has ever placed or moved it,
-- the result carries no doubt flag (`POOR_OCR`, `NO_TEXT`, `CONFLICTING_INFORMATION`, `EMBEDDED_INSTRUCTIONS`,
-  `MULTIPLE_DOCUMENTS`),
+- no flag blocks the result (`NO_TEXT`, `CONFLICTING_INFORMATION`, `EMBEDDED_INSTRUCTIONS`; since issue #183
+  `POOR_OCR` and `MULTIPLE_DOCUMENTS` no longer block a placement whose quote is verified, see ADR-0004),
 - the model's own confidence is at least 0.85,
 - a verbatim quote from the document text supports the placement, and
 - the folder implies at least one label and **every** label it implies is among the document's effective labels

@@ -433,7 +433,7 @@ export function DocumentDetailPage() {
           </Block>
 
           {p.state !== "FAILED" && !trashed && (
-            <AnalysisPanel document={document} onChange={setDocument} onError={setError} onMessage={setMessage} reload={load} />
+            <AnalysisPanel document={document} labels={labels} onChange={setDocument} onError={setError} onMessage={setMessage} reload={load} />
           )}
 
           <Block id="document-folder-heading" title={t("documents.folder")}>

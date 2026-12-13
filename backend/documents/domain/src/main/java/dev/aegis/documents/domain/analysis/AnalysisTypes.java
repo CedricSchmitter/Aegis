@@ -54,8 +54,9 @@ public final class AnalysisTypes {
     }
 
     /**
-     * Conditions reported by the classifier that make the whole result doubtful; any of them turns every value into a
-     * suggestion.
+     * Doubts the classifier reported about the whole result. Embedded instructions, conflicting information and
+     * missing text block every automatic value; poor OCR and several documents in one file only block values without
+     * a verified quote ({@link ClassificationPolicy#BLOCKING}).
      */
     public enum Flag {
         POOR_OCR,

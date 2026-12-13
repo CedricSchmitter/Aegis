@@ -26,12 +26,18 @@ public record AnalysisDto(String state, int generation, @Schema(nullable = true)
         List<String> flags, List<CandidateDto> candidates, List<SubjectSuggestionDto> subjects,
         List<GeneratedDto> history, long version) {
 
+    /**
+     * A new name. {@code decision} is SUGGESTED, APPLIED (the run created and assigned the label named by
+     * {@code runRef}), ACCEPTED or REJECTED; {@code similarLabelId} names an existing label it probably duplicates.
+     */
     public record CandidateDto(String key, String facet, String name, @Schema(nullable = true) String evidence,
-            @Schema(nullable = true) Double confidence, String decision, @Schema(nullable = true) String labelId) {
+            @Schema(nullable = true) Double confidence, String decision, @Schema(nullable = true) String labelId,
+            @Schema(nullable = true) String runRef, @Schema(nullable = true) String similarLabelId) {
     }
 
+    /** A subject; {@code decision} APPLIED means the run named by {@code runRef} added it. */
     public record SubjectSuggestionDto(SubjectDto subject, @Schema(nullable = true) String evidence,
-            @Schema(nullable = true) Double confidence, String decision) {
+            @Schema(nullable = true) Double confidence, String decision, @Schema(nullable = true) String runRef) {
     }
 
     public record GeneratedDto(int generation, @Schema(nullable = true) String runRef,
@@ -55,9 +61,10 @@ public record AnalysisDto(String state, int generation, @Schema(nullable = true)
                 v.documentDateEvidence(), v.documentDateStatus(), v.shortTopic(),
                 v.correspondentLabelId() == null ? null : v.correspondentLabelId().toString(), v.flags(),
                 v.candidates().stream().map(c -> new CandidateDto(c.key(), c.facet(), c.name(), c.evidence(),
-                        c.confidence(), c.decision(), c.labelId() == null ? null : c.labelId().toString())).toList(),
+                        c.confidence(), c.decision(), c.labelId() == null ? null : c.labelId().toString(),
+                        c.runRef(), c.similarLabelId() == null ? null : c.similarLabelId().toString())).toList(),
                 v.subjects().stream().map(s -> new SubjectSuggestionDto(SubjectDto.from(s.subject()), s.evidence(),
-                        s.confidence(), s.decision())).toList(),
+                        s.confidence(), s.decision(), s.runRef())).toList(),
                 v.history().stream().map(h -> new GeneratedDto(h.generation(), h.runRef(), h.model(),
                         h.completedAt(), h.title(), h.documentDate(), h.shortTopic())).toList(),
                 v.version());

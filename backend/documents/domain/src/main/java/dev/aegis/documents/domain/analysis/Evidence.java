@@ -3,8 +3,10 @@ package dev.aegis.documents.domain.analysis;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
@@ -16,6 +18,7 @@ public final class Evidence {
     public static final int MIN_QUOTE = 3;
     public static final int MAX_QUOTE = 200;
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+    private static final Pattern NOT_WORD = Pattern.compile("[^\\p{L}\\p{N}]+");
     private static final String[] MONTHS_DE = {"januar", "februar", "märz", "april", "mai", "juni", "juli",
         "august", "september", "oktober", "november", "dezember"};
     private static final String[] MONTHS_EN = {"january", "february", "march", "april", "may", "june", "july",
@@ -43,6 +46,24 @@ public final class Evidence {
         }
         String folded = fold(quote).replace("maerz", "märz");
         return notations(date).stream().anyMatch(folded::contains);
+    }
+
+    /**
+     * Whether {@code quote} contains one of {@code names} as whole words after folding, so that "Lisa" is found in
+     * "Frau Lisa Müller" but not in "Elisabeth". Names shorter than {@link #MIN_QUOTE} characters never count.
+     */
+    public static boolean mentions(String quote, Collection<String> names) {
+        if (quote == null || names == null) {
+            return false;
+        }
+        String folded = " " + words(quote) + " ";
+        return names.stream().filter(Objects::nonNull).map(Evidence::words)
+                .filter(name -> name.length() >= MIN_QUOTE)
+                .anyMatch(name -> folded.contains(" " + name + " "));
+    }
+
+    private static String words(String value) {
+        return NOT_WORD.matcher(fold(value)).replaceAll(" ").strip();
     }
 
     static List<String> notations(LocalDate date) {

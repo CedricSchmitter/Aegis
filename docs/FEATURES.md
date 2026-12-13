@@ -32,8 +32,16 @@ recovery. Folders, labels and search work without AI. Archive content search fol
 hit bounds; partial or unavailable searches retain title matches and show lower-bound counts and German/English
 guidance (ADR-0002). Both chat retrieval modes receive this coverage, and technical gaps force provisional `PARTIAL`
 evidence (ADR-0025). New uploads are classified automatically once archived
-(title, type, organization, topics, evidenced issue date; conservative policy with reviewable suggestions), and
-downloads and exports use readable filenames such as `2026-09-17_Telekom_Rechnung_Internet_a1b2c3d4.pdf`
+(title, type, organization, topics, evidenced issue date, subjects named in the text). Values quoted verbatim from
+the text are applied, including new organizations without a similar existing label; each stays visible with its run
+and can be undone in one step, and only the rest becomes a suggestion for review. Embedded instructions, conflicting
+information and missing text keep every value a suggestion. A person counts as named under their display name or one
+of the further names each member can add in Settings (full name, maiden name). The classifier also sees where each
+organization's documents are already filed and which existing organizations the text names in another spelling;
+for a scan without recognized text it reads previews of the first pages when the model can see images, and what it
+reads there stays a suggestion.
+Downloads and exports use readable filenames such as
+`2026-09-17_Telekom_Rechnung_Internet_a1b2c3d4.pdf`
 ([ADR-0004](architecture/adr/ADR-0004-automatic-document-classification.md)). The same run also files the
 document into a matching existing folder or proposes a folder path such as `Haus / Versicherungen / Hausrat`;
 folders are only created when a member accepts a proposal
