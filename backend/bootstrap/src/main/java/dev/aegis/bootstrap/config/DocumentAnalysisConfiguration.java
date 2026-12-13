@@ -22,11 +22,14 @@ import dev.aegis.documents.application.ClassificationViews;
 import dev.aegis.documents.application.DocumentAnalysisService;
 import dev.aegis.documents.application.DocumentHistoryRecorder;
 import dev.aegis.documents.application.DocumentPresenter;
+import dev.aegis.documents.application.HouseAddressService;
 import dev.aegis.documents.application.api.AutomaticClassification;
 import dev.aegis.documents.application.api.PageQueries;
 import dev.aegis.documents.application.api.BulkAnalysisCommands;
 import dev.aegis.documents.application.api.BulkAnalysisQueries;
 import dev.aegis.documents.application.api.DocumentAnalysisCommands;
+import dev.aegis.documents.application.api.HouseAddressPortability;
+import dev.aegis.documents.application.api.HouseAddressSettings;
 import dev.aegis.documents.application.api.ImportDocumentAnalysis;
 import dev.aegis.documents.application.api.LabelCommands;
 import dev.aegis.documents.application.ports.AnalysisRuns;
@@ -41,6 +44,7 @@ import dev.aegis.documents.domain.bulk.BulkAnalysisRepository;
 import dev.aegis.documents.domain.catalog.CategoryRepository;
 import dev.aegis.documents.domain.catalog.LabelRepository;
 import dev.aegis.documents.domain.classification.ClassificationRepository;
+import dev.aegis.documents.domain.house.HouseAddressRepository;
 import dev.aegis.documents.domain.naming.BuiltinLabelNames;
 import dev.aegis.identity.application.api.MemberDirectory;
 import dev.aegis.shared.Actor;
@@ -135,16 +139,37 @@ public class DocumentAnalysisConfiguration {
     record AnalysisServices(DocumentAnalysisService analysis) {
     }
 
+    /** Raw service; the analysis reads it directly, everything else through the proxies below. */
+    record HouseAddressServices(HouseAddressService houses) {
+    }
+
+    @Bean
+    HouseAddressServices houseAddressServices(HouseAddressRepository repository, AnalysisSettings settings,
+            HouseholdAccess access, Clock clock) {
+        return new HouseAddressServices(new HouseAddressService(repository, settings, access, clock));
+    }
+
+    @Bean
+    HouseAddressSettings houseAddressSettings(HouseAddressServices services, PlatformTransactionManager tm) {
+        return TransactionalProxy.wrap(HouseAddressSettings.class, services.houses(), tm);
+    }
+
+    @Bean
+    HouseAddressPortability houseAddressPortability(HouseAddressServices services, PlatformTransactionManager tm) {
+        return TransactionalProxy.wrap(HouseAddressPortability.class, services.houses(), tm);
+    }
+
     @Bean
     AnalysisServices analysisServices(DocumentRepository documents, DocumentAnalysisRepository analyses,
             ClassificationRepository classifications, LabelRepository labels, CategoryRepository categories,
             DocumentCatalog catalog, UseCaseConfiguration.ClassificationServices classification,
             LabelCommands labelCommands, CatalogLock lock, PaperlessArchive archive, AnalysisRuns runs,
             ClassificationViews classificationViews, DocumentPresenter presenter, HouseholdPersons persons,
-            HouseholdAccess access, AnalysisSettings settings, Clock clock, DocumentHistoryRecorder history) {
+            HouseholdAccess access, AnalysisSettings settings, HouseAddressServices houses, Clock clock,
+            DocumentHistoryRecorder history) {
         return new AnalysisServices(new DocumentAnalysisService(documents, analyses, classifications, labels,
                 categories, catalog, classification.classification(), labelCommands, lock, archive, runs,
-                classificationViews, presenter, persons, access, settings, clock, history));
+                classificationViews, presenter, persons, access, settings, houses.houses(), clock, history));
     }
 
     @Bean

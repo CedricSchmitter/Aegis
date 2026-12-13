@@ -7,6 +7,7 @@ import dev.aegis.documents.application.api.DerivationPortability;
 import dev.aegis.documents.application.api.DerivationPortability.DerivationRecord;
 import dev.aegis.documents.application.api.DocumentExportQuery;
 import dev.aegis.documents.application.api.DocumentExportRecord;
+import dev.aegis.documents.application.api.HouseAddressPortability;
 import dev.aegis.documents.application.api.OriginalContent;
 import dev.aegis.documents.application.api.OriginalUnavailableException;
 import dev.aegis.identity.application.api.MemberDirectory;
@@ -89,7 +90,20 @@ public class ExportService implements CreateExport, RefreshExport, ExportQueries
         }
     };
 
+    private static final HouseAddressPortability NO_HOUSE_ADDRESSES = new HouseAddressPortability() {
+        @Override
+        public Optional<List<String>> exportHouseAddresses(Actor actor) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<String> restoreHouseAddresses(Actor actor, List<String> addresses) {
+            throw new UnsupportedOperationException();
+        }
+    };
+
     private final DocumentExportQuery documents;
+    private final HouseAddressPortability houseAddresses;
     private final DerivationPortability derivations;
     private final TaskExportQuery tasks;
     private final ContractExportQuery contracts;
@@ -129,12 +143,21 @@ public class ExportService implements CreateExport, RefreshExport, ExportQueries
             ContractExportQuery contracts, ReviewPortability reviews, MemberDirectory members, ExportStore store,
             ExportSerializer serializer, HouseholdAccess access, Clock clock, String producerVersion,
             int scheduledRetention) {
+        this(documents, derivations, NO_HOUSE_ADDRESSES, tasks, contracts, reviews, members, store, serializer, access,
+                clock, producerVersion, scheduledRetention);
+    }
+
+    public ExportService(DocumentExportQuery documents, DerivationPortability derivations,
+            HouseAddressPortability houseAddresses, TaskExportQuery tasks, ContractExportQuery contracts,
+            ReviewPortability reviews, MemberDirectory members, ExportStore store, ExportSerializer serializer,
+            HouseholdAccess access, Clock clock, String producerVersion, int scheduledRetention) {
         if (scheduledRetention < 0) {
             throw new IllegalArgumentException("the scheduled export retention must not be negative");
         }
         this.scheduledRetention = scheduledRetention;
         this.documents = documents;
         this.derivations = derivations;
+        this.houseAddresses = houseAddresses;
         this.tasks = tasks;
         this.contracts = contracts;
         this.reviews = reviews;
@@ -257,7 +280,7 @@ public class ExportService implements CreateExport, RefreshExport, ExportQueries
     private record Snapshot(List<DocumentExportRecord> records, Map<String, String> filenames,
             Map<String, String> memberNames, List<DocumentEntry> documents, List<TaskEntry> tasks,
             List<ContractEntry> contracts, List<ReviewEntry> reviews, List<MemberEntry> members,
-            List<LabelEntry> labels, List<FolderEntry> folders, String fingerprint) {
+            List<LabelEntry> labels, List<FolderEntry> folders, List<String> houseAddresses, String fingerprint) {
     }
 
     private Snapshot collect(Actor actor) {
@@ -265,6 +288,7 @@ public class ExportService implements CreateExport, RefreshExport, ExportQueries
         Map<String, String> memberNames = new LinkedHashMap<>();
         memberList.forEach(m -> memberNames.put(m.id().toString(), m.displayName()));
         CatalogExport catalog = documents.exportCatalog(actor);
+        List<String> houseAddressList = houseAddresses.exportHouseAddresses(actor).orElse(null);
 
         List<DocumentEntry> documentEntries = new ArrayList<>();
         List<DocumentExportRecord> records = documents.exportAll(actor);
@@ -319,9 +343,9 @@ public class ExportService implements CreateExport, RefreshExport, ExportQueries
                 producerVersion, byId(documentEntries, DocumentEntry::id), byId(taskEntries, TaskEntry::id),
                 byId(contractEntries, ContractEntry::id), byId(reviewEntries, ReviewEntry::id),
                 byId(memberEntries, MemberEntry::id), byId(labelEntries, LabelEntry::id),
-                byId(folderEntries, FolderEntry::id))));
+                byId(folderEntries, FolderEntry::id), houseAddressList)));
         return new Snapshot(records, filenames, memberNames, documentEntries, taskEntries, contractEntries,
-                reviewEntries, memberEntries, labelEntries, folderEntries, fingerprint);
+                reviewEntries, memberEntries, labelEntries, folderEntries, houseAddressList, fingerprint);
     }
 
     /** The order of records read from the database is not guaranteed, so the fingerprint orders them by id. */
@@ -363,7 +387,8 @@ public class ExportService implements CreateExport, RefreshExport, ExportQueries
         put(staging, checksums, ExportFormat.MEMBERS_JSON,
                 serializer.toJson(new MembersFile(ExportFormat.SCHEMA_VERSION, now, memberEntries)));
         put(staging, checksums, ExportFormat.CATALOG_JSON, serializer.toJson(
-                new CatalogFile(ExportFormat.SCHEMA_VERSION, now, labelEntries, folderEntries)));
+                new CatalogFile(ExportFormat.SCHEMA_VERSION, now, labelEntries, folderEntries,
+                        snapshot.houseAddresses())));
         put(staging, checksums, ExportFormat.CONTRACTS_JSON,
                 serializer.toJson(new ContractsFile(ExportFormat.SCHEMA_VERSION, now, contractEntries)));
         put(staging, checksums, ExportFormat.REVIEWS_JSON,

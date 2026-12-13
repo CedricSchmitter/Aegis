@@ -12,6 +12,7 @@ import dev.aegis.documents.application.api.CategoryCommands.CreateCategory;
 import dev.aegis.documents.application.api.CategoryView;
 import dev.aegis.documents.application.api.ClassificationCommands;
 import dev.aegis.documents.application.api.DocumentQueries;
+import dev.aegis.documents.application.api.HouseAddressSettings;
 import dev.aegis.documents.application.api.LabelChip;
 import dev.aegis.documents.application.api.LabelCommands;
 import dev.aegis.documents.application.api.LabelView;
@@ -97,6 +98,8 @@ class RestoreIT extends PostgresIT {
     DerivationRepository derivations;
     @Autowired
     PageQueries pages;
+    @Autowired
+    HouseAddressSettings houseAddresses;
 
     @Test
     void restoreIntoWipedInstancePreservesIdsAndSourceLinksDespiteNewExternalIds() throws Exception {
@@ -140,6 +143,8 @@ class RestoreIT extends PostgresIT {
                 documentQueries.get(anna, documentId).analysis().version());
         String friendlyName = named.filename().filename();
         assertThat(friendlyName).startsWith("Restore-Vertrag-Haus_");
+        houseAddresses.replaceHouseAddresses(anna, List.of("Restoreweg 7", "Restoreweg 7, 99999 Teststadt"),
+                houseAddresses.houseAddresses(anna).version());
 
         ExportSummary export = createExport.export(anna);
         assertThat(export.documentCount()).isGreaterThanOrEqualTo(1);
@@ -209,6 +214,8 @@ class RestoreIT extends PostgresIT {
                     assertThat(view.impliedSubjects()).extracting(SubjectView::kind).containsExactly("HOUSE");
                 });
         assertThat(catalog.labels(anna)).extracting(LabelView::id).contains(provider.id());
+        assertThat(houseAddresses.houseAddresses(anna).addresses()).as("the stored house addresses")
+                .containsExactly("Restoreweg 7", "Restoreweg 7, 99999 Teststadt");
         var restoredClassification = documentQueries.get(ben, documentId).classification();
         assertThat(restoredClassification.categoryId()).isEqualTo(folder.id());
         assertThat(restoredClassification.labels()).anySatisfy(chip -> {
@@ -228,6 +235,10 @@ class RestoreIT extends PostgresIT {
         assertThat(again.foldersCreated()).isZero();
         assertThat(again.labelsCreated()).isZero();
         assertThat(again.classificationsKept()).isGreaterThanOrEqualTo(1);
+        assertThat(again.warnings()).as("the same house addresses are no conflict")
+                .noneMatch(warning -> warning.contains("house addresses"));
+        jdbc.update("DELETE FROM house_addresses");
+        jdbc.update("DELETE FROM house_address_book");
         assertThat(catalog.categories(anna).categories()).hasSize(foldersBefore);
         assertThat(catalog.labels(anna)).hasSize(labelsBefore);
         archive.available = false;
@@ -252,7 +263,7 @@ class RestoreIT extends PostgresIT {
             ExportSummary export = createExport.export(anna);
             String exported = Files.readString(Path.of(export.location()).resolve("data/members.json"));
             // Pretty-printed JSON: allow spaces around the colons.
-            assertThat(exported).containsPattern("\"schemaVersion\"\\s*:\\s*12")
+            assertThat(exported).containsPattern("\"schemaVersion\"\\s*:\\s*13")
                     .containsPattern("\"palette\"\\s*:\\s*\"CORPO\"")
                     .containsPattern("\"palette\"\\s*:\\s*\"NOMAD\"")
                     .containsPattern("\"effects\"\\s*:\\s*false");
@@ -298,7 +309,7 @@ class RestoreIT extends PostgresIT {
         Path generation = Path.of(export.location());
         // Pretty-printed JSON: allow spaces around the colons.
         assertThat(Files.readString(generation.resolve("data/documents.json")))
-                .containsPattern("\"schemaVersion\"\\s*:\\s*12")
+                .containsPattern("\"schemaVersion\"\\s*:\\s*13")
                 .containsPattern("\"pageEditId\"\\s*:\\s*\"" + pageEdit + "\"")
                 .containsPattern("\"sourceDocumentId\"\\s*:\\s*\"" + source + "\"");
         assertThat(Files.readString(generation.resolve("readable/documents.csv")))

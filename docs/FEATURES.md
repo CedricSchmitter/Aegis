@@ -36,7 +36,8 @@ evidence (ADR-0025). New uploads are classified automatically once archived
 the text are applied, including new organizations without a similar existing label; each stays visible with its run
 and can be undone in one step, and only the rest becomes a suggestion for review. Embedded instructions, conflicting
 information and missing text keep every value a suggestion. A person counts as named under their display name or one
-of the further names each member can add in Settings (full name, maiden name). The classifier also sees where each
+of the further names each member can add in Settings (full name, maiden name); the house counts as named when the
+text names one of the house addresses any member can keep in Settings. The classifier also sees where each
 organization's documents are already filed and which existing organizations the text names in another spelling;
 for a scan without recognized text it reads previews of the first pages when the model can see images, and what it
 reads there stays a suggestion.

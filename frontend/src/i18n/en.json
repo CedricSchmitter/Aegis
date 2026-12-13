@@ -1017,6 +1017,19 @@
     }
   },
   "settings": {
+    "houseAddresses": {
+      "title": "House addresses",
+      "hint": "How letters name your house, for example “Lindenweg 12” and “Lindenweg 12, 12345 Musterstadt”. Automatic classification assigns a document to the house only when it names one of these addresses. Any member may change them.",
+      "configured": "These addresses come from the server setup. Changing the list stores it for the household.",
+      "empty": "No house address yet. Documents about the house stay suggestions.",
+      "add": "Add an address",
+      "placeholder": "e.g. street and house number",
+      "addButton": "Add",
+      "remove": "Remove “{{address}}”",
+      "removeShort": "Remove",
+      "saved": "The addresses were saved.",
+      "conflict": "Someone else changed the addresses meanwhile. The current list is shown; please try again."
+    },
     "knownNames": {
       "title": "Further names",
       "hint": "How letters call you besides “{{name}}”, for example your full name or birth name. Automatic classification recognizes you by them and assigns documents to you. The names grant no rights.",
@@ -1134,6 +1147,8 @@
     "request.unsupportedMediaType": "The server did not accept this format.",
     "validation.failed": "Please check your input.",
     "version.conflict": "The record was changed in the meantime.",
+    "house.addresses.invalid": "Each address may have at most 120 characters and no control characters.",
+    "house.addresses.tooMany": "At most five house addresses are possible.",
     "document.notFound": "Document not found.",
     "document.trashed": "The document is in the trash. Restore it first.",
     "document.purge.notTrashed": "Permanent deletion works only in the trash. Move the document to the trash first.",

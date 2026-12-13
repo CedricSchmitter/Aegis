@@ -1017,6 +1017,19 @@
     }
   },
   "settings": {
+    "houseAddresses": {
+      "title": "Hausadressen",
+      "hint": "Wie Briefe euer Haus nennen, etwa „Lindenweg 12“ und „Lindenweg 12, 12345 Musterstadt“. Die automatische Einordnung ordnet ein Dokument nur dann dem Haus zu, wenn es eine dieser Adressen nennt. Jedes Mitglied kann sie ändern.",
+      "configured": "Diese Adressen stammen aus der Server-Einrichtung. Wenn du die Liste änderst, wird sie für den Haushalt gespeichert.",
+      "empty": "Noch keine Hausadresse. Dokumente zum Haus bleiben Vorschläge.",
+      "add": "Adresse hinzufügen",
+      "placeholder": "z. B. Straße und Hausnummer",
+      "addButton": "Hinzufügen",
+      "remove": "„{{address}}“ entfernen",
+      "removeShort": "Entfernen",
+      "saved": "Die Adressen wurden gespeichert.",
+      "conflict": "Jemand anderes hat die Adressen inzwischen geändert. Die aktuelle Liste wird angezeigt; bitte versuche es noch einmal."
+    },
     "knownNames": {
       "title": "Weitere Namen",
       "hint": "Wie Briefe dich außer „{{name}}“ noch nennen, etwa mit vollem Namen oder Geburtsnamen. Die automatische Einordnung erkennt dich daran und ordnet Dokumente dir zu. Die Namen geben keine Rechte.",
@@ -1134,6 +1147,8 @@
     "request.unsupportedMediaType": "Der Server hat dieses Format nicht angenommen.",
     "validation.failed": "Bitte prüfe die Eingaben.",
     "version.conflict": "Der Datensatz wurde inzwischen geändert.",
+    "house.addresses.invalid": "Jede Adresse darf höchstens 120 Zeichen und keine Steuerzeichen haben.",
+    "house.addresses.tooMany": "Es sind höchstens fünf Hausadressen möglich.",
     "document.notFound": "Dokument nicht gefunden.",
     "document.trashed": "Das Dokument liegt im Papierkorb. Stelle es zuerst wieder her.",
     "document.purge.notTrashed": "Endgültig löschen geht nur im Papierkorb. Lege das Dokument zuerst in den Papierkorb.",

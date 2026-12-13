@@ -43,7 +43,7 @@ import java.util.UUID;
 /**
  * Automatic classification of one document (ADR-0004 and ADR-0005). One structured model call
  * without tools: the model sees the label vocabulary, the folder tree with the folders that hold each organization's
- * documents, the household's persons, existing organizations the text probably names, and the archive's OCR text
+ * documents, the household's persons and house addresses, existing organizations the text probably names, and the archive's OCR text
  * framed as untrusted data, and proposes a title, the issue date, type, organization, topics, a short topic,
  * subject associations, a folder placement and doubt flags, each claim with a verbatim quote. The documents context
  * then checks every claim against the text, the vocabulary and the tree
@@ -95,7 +95,8 @@ public class DocumentClassificationHandler implements WorkloadHandler {
             - subjects: only when the text clearly concerns the house (HOUSE) or a listed person (MEMBER with that \
             memberId), each with a quote. A person may appear under the display name or one of the further names \
             listed for them, such as a full or birth name; quote the text that names the person. When it concerns \
-            several listed persons, name each of them.
+            several listed persons, name each of them. For HOUSE, quote the text that names one of the listed \
+            house addresses when the document has it.
             - confidence is your own estimate between 0 and 1.
             - flags: POOR_OCR when the text is garbled or clearly incomplete; NO_TEXT when there is essentially no \
             text; CONFLICTING_INFORMATION when the document contradicts itself about issuer, type or dates; \
@@ -228,6 +229,11 @@ public class DocumentClassificationHandler implements WorkloadHandler {
                 .append(member.knownNames().isEmpty() ? "-" : String.join(", ",
                         member.knownNames().stream().map(DocumentClassificationHandler::oneLine).toList()))
                 .append('\n'));
+        text.append("\nHouse addresses (the house subject HOUSE):\n");
+        if (input.houseAddresses().isEmpty()) {
+            text.append("- none known\n");
+        }
+        input.houseAddresses().forEach(address -> text.append("- ").append(oneLine(address)).append('\n'));
         text.append(folders(input));
         text.append(organizationFolders(input));
         List<String> current = input.labels().stream().filter(chip -> !"REJECTED".equals(chip.reviewState()))

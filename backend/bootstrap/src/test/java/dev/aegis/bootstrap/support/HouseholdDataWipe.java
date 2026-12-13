@@ -37,5 +37,7 @@ public final class HouseholdDataWipe {
         jdbc.execute("DELETE FROM category_implied_labels");
         jdbc.execute("DELETE FROM category_implied_subjects");
         jdbc.execute("DELETE FROM categories");
+        jdbc.execute("DELETE FROM house_addresses");
+        jdbc.execute("DELETE FROM house_address_book");
     }
 }

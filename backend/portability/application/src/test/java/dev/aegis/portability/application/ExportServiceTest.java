@@ -11,6 +11,7 @@ import dev.aegis.documents.application.api.DerivationPortability.DerivationRecor
 import dev.aegis.documents.application.api.DerivationPortability.RangeRecord;
 import dev.aegis.documents.application.api.DocumentExportQuery;
 import dev.aegis.documents.application.api.DocumentExportRecord;
+import dev.aegis.documents.application.api.HouseAddressPortability;
 import dev.aegis.documents.application.api.OriginalContent;
 import dev.aegis.documents.application.api.OriginalUnavailableException;
 import dev.aegis.documents.application.api.SubjectView;
@@ -335,7 +336,7 @@ class ExportServiceTest {
 
     /** Schema 11 carries where the pages of a page-editor document came from, by Aegis document id. */
     @Test
-    void exportsWhereThePagesOfAPageEditorDocumentCameFromInDataAndReadableFiles() {
+    void exportsPageEditorOriginsAndTheStoredHouseAddresses() {
         DocumentId source = DocumentId.of("cccccccc-0000-4000-8000-000000000001");
         DocumentId result = DocumentId.of("dddddddd-0000-4000-8000-000000000002");
         DocumentId deleted = DocumentId.of("eeeeeeee-0000-4000-8000-000000000003");
@@ -378,8 +379,19 @@ class ExportServiceTest {
             }
         };
         MemoryStore store = new MemoryStore();
-        ExportService service = new ExportService(documents, derivations, actor -> List.of(), actor -> List.of(),
-                new ReviewPortability() {
+        HouseAddressPortability houseAddresses = new HouseAddressPortability() {
+            @Override
+            public Optional<List<String>> exportHouseAddresses(Actor actor) {
+                return Optional.of(List.of("Lindenweg 12", "Lindenweg 12, 12345 Musterstadt"));
+            }
+
+            @Override
+            public Optional<String> restoreHouseAddresses(Actor actor, List<String> addresses) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        ExportService service = new ExportService(documents, derivations, houseAddresses, actor -> List.of(),
+                actor -> List.of(), new ReviewPortability() {
                     @Override
                     public List<Record> exportAll(Actor actor) {
                         return List.of();
@@ -389,12 +401,14 @@ class ExportServiceTest {
                     public void importAll(Actor actor, List<Record> records) {
                     }
                 }, onlyAnna(), store, new StubSerializer(), actor -> {
-                }, Clock.fixed(NOW, ZoneOffset.UTC), "test");
+                }, Clock.fixed(NOW, ZoneOffset.UTC), "test", ExportService.DEFAULT_SCHEDULED_RETENTION);
 
         service.export(new Actor(anna));
+        String catalog = new String(store.staged.get(ExportFormat.CATALOG_JSON), StandardCharsets.UTF_8);
+        assertThat(catalog).contains("houseAddresses=[Lindenweg 12, Lindenweg 12, 12345 Musterstadt]");
 
         String data = new String(store.staged.get(ExportFormat.DOCUMENTS_JSON), StandardCharsets.UTF_8);
-        assertThat(data).contains("schemaVersion=12")
+        assertThat(data).contains("schemaVersion=13")
                 .contains("derivedFrom=DerivationEntry[pageEditId=" + pageEdit + ", createdBy=" + anna
                         + ", createdAt=" + NOW + ", ranges=[DerivationRangeEntry[firstPage=1, lastPage=2, "
                         + "sourceKind=DOCUMENT, sourceDocumentId=" + source + ", firstSourcePage=3, "

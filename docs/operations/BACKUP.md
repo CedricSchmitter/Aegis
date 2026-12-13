@@ -75,6 +75,12 @@ Since export schema 12 ([ADR-0017](../architecture/adr/ADR-0017-persons-and-the-
 entry also carries `knownNames`, the further names documents use for the member. A restore gives a member it has to
 create those names; a member who already exists keeps their own. Older generations restore without further names.
 
+Since export schema 13 ([ADR-0004](../architecture/adr/ADR-0004-automatic-document-classification.md))
+`data/catalog.json` carries `houseAddresses`, the house addresses the household stored in Settings, in their order;
+the field is absent when the household never stored any (configured addresses are installation setup). A restore
+adopts them only when the restoring household has not stored its own; otherwise it keeps its list and the report
+warns when the lists differ. Older generations restore without house addresses.
+
 ## Isolated restore drill (implemented, synthetic data only)
 
 ```bash

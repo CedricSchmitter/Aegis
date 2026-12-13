@@ -11,6 +11,7 @@ import dev.aegis.documents.application.api.AutomaticClassification.SubjectClaim;
 import dev.aegis.documents.application.api.DocumentAnalysisCommands.BulkResult;
 import dev.aegis.documents.application.api.DocumentSummary;
 import dev.aegis.documents.application.api.FilenameView;
+import dev.aegis.documents.application.api.HouseAddressSettings;
 import dev.aegis.documents.application.api.LabelChip;
 import dev.aegis.documents.application.api.LabelView;
 import dev.aegis.documents.application.api.SubjectView;
@@ -73,7 +74,7 @@ class DocumentAnalysisServiceTest {
                 settings), new InMemoryArchiveTextCheckRepository());
         service = new DocumentAnalysisService(f.documents, analyses, f.classifications, f.labels, f.categories,
                 f.catalog, f.classificationService, f.labelService, f.lock, archive, runs, f.views, presenter,
-                f.persons, f.access, settings, f.clock, f.recorder(analyses));
+                f.persons, f.access, settings, f.houses(settings), f.clock, f.recorder(analyses));
         telekom = f.label("ORGANIZATION", "Telekom");
         telekom = f.labelService.replaceAliases(f.actor, telekom.id(), List.of("Telekom Deutschland GmbH"),
                 telekom.version());
@@ -419,7 +420,8 @@ class DocumentAnalysisServiceTest {
                 20_000, 200, java.time.ZoneId.of("Europe/Berlin"), List.of("Musterweg 1"));
         DocumentAnalysisService withAddress = new DocumentAnalysisService(f.documents, analyses, f.classifications,
                 f.labels, f.categories, f.catalog, f.classificationService, f.labelService, f.lock, archive, runs,
-                f.views, presenter(), f.persons, f.access, settings, f.clock, f.recorder(analyses));
+                f.views, presenter(), f.persons, f.access, settings, f.houses(settings), f.clock,
+                f.recorder(analyses));
         Document document = archived("Scan 0018", INSURANCE_TEXT);
         int generation = request(document);
         Assessment assessment = withAddress.assess(f.actor, document.id(), new Proposal(generation, 0, null, null,
@@ -428,6 +430,42 @@ class DocumentAnalysisServiceTest {
         withAddress.apply(f.actor, assessment, "ai-run:test", "claude-sonnet-5");
 
         assertThat(view(document).subjects()).containsExactly(new SubjectView("HOUSE", null));
+    }
+
+    @Test
+    void theHouseIsAppliedWithAnAddressTheHouseholdStoredAndTheClassifierSeesIt() {
+        f.houses(TestDoubles.analysisSettings()).replaceHouseAddresses(f.actor, List.of("Musterweg 1"), 0);
+        Document document = archived("Scan 0020", INSURANCE_TEXT);
+        int generation = request(document);
+
+        assertThat(service.input(f.actor, document.id(), generation).houseAddresses()).containsExactly("Musterweg 1");
+        assessAndApply(document, new Proposal(generation, 0, null, null, null, null, false, null, null, List.of(),
+                null, List.of(new SubjectClaim("HOUSE", null, 0.9, "Versicherungsort: Musterweg 1")), null,
+                List.of()));
+
+        assertThat(view(document).subjects()).containsExactly(new SubjectView("HOUSE", null));
+    }
+
+    @Test
+    void storedAddressesReplaceTheConfiguredOnesEvenWhenEmpty() {
+        AnalysisSettings settings = new AnalysisSettings(true, TestDoubles.analysisSettings().filenameLanguage(),
+                20_000, 200, java.time.ZoneId.of("Europe/Berlin"), List.of("Musterweg 1"));
+        HouseAddressService houses = f.houses(settings);
+        assertThat(houses.houseAddresses(f.actor).source()).isEqualTo(HouseAddressSettings.Source.CONFIGURATION);
+        houses.replaceHouseAddresses(f.actor, List.of(), 0);
+        DocumentAnalysisService withStoredNone = new DocumentAnalysisService(f.documents, analyses,
+                f.classifications, f.labels, f.categories, f.catalog, f.classificationService, f.labelService, f.lock,
+                archive, runs, f.views, presenter(), f.persons, f.access, settings, houses, f.clock,
+                f.recorder(analyses));
+        Document document = archived("Scan 0021", INSURANCE_TEXT);
+        int generation = request(document);
+        Assessment assessment = withStoredNone.assess(f.actor, document.id(), new Proposal(generation, 0, null,
+                null, null, null, false, null, null, List.of(), null,
+                List.of(new SubjectClaim("HOUSE", null, 0.9, "Versicherungsort: Musterweg 1")), null, List.of()));
+        withStoredNone.apply(f.actor, assessment, "ai-run:test", "claude-sonnet-5");
+
+        assertThat(view(document).subjects()).isEmpty();
+        assertThat(view(document).analysis().subjects().getFirst().decision()).isEqualTo("SUGGESTED");
     }
 
     @Test

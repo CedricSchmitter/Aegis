@@ -75,6 +75,7 @@ import dev.aegis.documents.application.api.DocumentQueries;
 import dev.aegis.documents.application.api.DocumentReferenceQuery;
 import dev.aegis.documents.application.api.DocumentTextQuery;
 import dev.aegis.documents.application.api.DocumentStatusQuery;
+import dev.aegis.documents.application.api.HouseAddressPortability;
 import dev.aegis.documents.application.api.ImportCatalog;
 import dev.aegis.documents.application.api.ImportDocument;
 import dev.aegis.documents.application.api.LabelCommands;
@@ -804,12 +805,12 @@ public class UseCaseConfiguration {
 
     @Bean
     PortabilityServices portabilityServices(DocumentExportQuery documents, DerivationPortability derivations,
-            TaskExportQuery tasks, ContractExportQuery contracts, ReviewPortability reviews, MemberDirectory members,
+            HouseAddressPortability houseAddresses, TaskExportQuery tasks, ContractExportQuery contracts, ReviewPortability reviews, MemberDirectory members,
             ExportStore store, ExportSerializer serializer, HouseholdAccess access, Clock clock,
             @Value("${aegis.build.commit:dev}") String commit,
             @Value("${aegis.exports.scheduled-retention:14}") int scheduledRetention) {
-        return new PortabilityServices(new ExportService(documents, derivations, tasks, contracts, reviews, members,
-                store, serializer, access, clock, "aegis@" + commit, scheduledRetention));
+        return new PortabilityServices(new ExportService(documents, derivations, houseAddresses, tasks, contracts,
+                reviews, members, store, serializer, access, clock, "aegis@" + commit, scheduledRetention));
     }
 
     @Bean
@@ -832,8 +833,9 @@ public class UseCaseConfiguration {
     RestoreExport restoreExport(ExportSourceOpener opener, ExportSerializer serializer, MemberDirectory members,
             ProvisionMembers provisioning, ImportDocument importDocument, ImportCatalog importCatalog,
             ImportDocumentAnalysis importAnalysis, ImportTask importTask, ImportContract importContract,
-            ReviewPortability reviews, DerivationPortability derivations, HouseholdAccess access) {
+            ReviewPortability reviews, DerivationPortability derivations, HouseAddressPortability houseAddresses,
+            HouseholdAccess access) {
         return new RestoreService(opener, serializer, members, provisioning, importDocument, importCatalog,
-                importAnalysis, importTask, importContract, reviews, derivations, access);
+                importAnalysis, importTask, importContract, reviews, derivations, houseAddresses, access);
     }
 }

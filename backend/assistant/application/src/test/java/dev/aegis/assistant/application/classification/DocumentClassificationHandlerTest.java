@@ -113,6 +113,7 @@ class DocumentClassificationHandlerTest {
                 .contains(INVOICE + " | DOCUMENT_TYPE | builtin:invoice | Rechnung, Invoice")
                 .contains("Household persons (memberId | display name | further names):\n- " + LISA
                         + " | Lisa | Lisa Marie Beispiel, Lisa Muster\n")
+                .contains("House addresses (the house subject HOUSE):\n- Lindenweg 12, 12345 Musterstadt\n")
                 .doesNotContain("Former").doesNotContain("| Aegis").contains("DOCUMENT_TYPE builtin:invoice");
         // There is no "both" subject kind; several persons are named one by one (ADR-0017).
         assertThat(prepared.system()).doesNotContain("HOUSEHOLD").contains("name each of them")
@@ -121,6 +122,16 @@ class DocumentClassificationHandlerTest {
         assertThat(message.split("</untrusted_content>", -1)).hasSize(3);
         assertThat(prepared.outputSchema()).containsEntry("additionalProperties", false);
         assertThat(handler.grantedTools()).isEmpty();
+    }
+
+    @Test
+    void promptSaysWhenNoHouseAddressIsKnown() {
+        documents.houseAddresses = List.of();
+
+        PreparedRun prepared = handler.prepare(run(4, 1));
+
+        String message = ((ContentPart.Text) prepared.messages().getFirst().parts().getFirst()).text();
+        assertThat(message).contains("House addresses (the house subject HOUSE):\n- none known\n");
     }
 
     @Test
@@ -423,6 +434,7 @@ class DocumentClassificationHandlerTest {
         List<OrganizationFolders> organizationFolders = List.of();
         List<SimilarLabel> similarLabels = List.of();
         String textRecognition = "RECOGNIZED";
+        List<String> houseAddresses = List.of("Lindenweg 12, 12345 Musterstadt");
         boolean unavailable;
 
         @Override
@@ -434,7 +446,7 @@ class DocumentClassificationHandlerTest {
                     folders, List.of(),
                     List.of(new LabelChip(INVOICE, "DOCUMENT_TYPE", "invoice", null, LabelChip.SOURCE_OWN,
                             "AUTOMATIC", "SUGGESTED", 0.5, "ai-run:x", null)),
-                    List.of(), organizationFolders, similarLabels, textRecognition);
+                    List.of(), organizationFolders, similarLabels, textRecognition, houseAddresses);
         }
 
         @Override

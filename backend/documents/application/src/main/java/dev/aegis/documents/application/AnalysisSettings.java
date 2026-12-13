@@ -70,8 +70,8 @@ public final class AnalysisSettings {
     }
 
     /**
-     * How documents name the house, for example its street address. A house subject is applied automatically only
-     * when its quote contains one of them; without any, house subjects stay suggestions.
+     * The configured house addresses ({@code aegis.documents.analysis.house-addresses}). They apply only until the
+     * household stores its own in Settings; see {@link HouseAddressService}.
      */
     public List<String> houseAddresses() {
         return houseAddresses;

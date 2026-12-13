@@ -2061,6 +2061,49 @@
         "required" : [ "area", "params", "reason", "state" ],
         "type" : "object"
       },
+      "HouseAddressesDto" : {
+        "properties" : {
+          "addresses" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "changedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "changedBy" : {
+            "type" : [ "string", "null" ]
+          },
+          "source" : {
+            "enum" : [ "HOUSEHOLD", "CONFIGURATION", "NONE" ],
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "addresses", "source", "version" ],
+        "type" : "object"
+      },
+      "HouseAddressesRequest" : {
+        "properties" : {
+          "addresses" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "expectedVersion" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "addresses", "expectedVersion" ],
+        "type" : "object"
+      },
       "ImplicationsRequest" : {
         "properties" : {
           "expectedVersion" : {
@@ -6546,6 +6589,52 @@
         },
         "summary" : "Create and atomically publish a new export generation",
         "tags" : [ "exports" ]
+      }
+    },
+    "/api/house-addresses" : {
+      "get" : {
+        "operationId" : "getHouseAddresses",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HouseAddressesDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The addresses documents use for the household's house",
+        "tags" : [ "house addresses" ]
+      },
+      "put" : {
+        "operationId" : "replaceHouseAddresses",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HouseAddressesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HouseAddressesDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Replace the household's house addresses",
+        "tags" : [ "house addresses" ]
       }
     },
     "/api/labels" : {
