@@ -73,7 +73,7 @@ document without any effective label (for example an unreadable scan) until a me
   the document; `prepare` stops before any model call when the classification already changed.
 - The prompt lists the active vocabulary (ids, facets, built-in keys or names, aliases), the active persons'
   ids, display names and further names ([ADR-0017](ADR-0017-persons-and-the-assistant-account.md), decision 7),
-  the document's current labels and the archive's OCR text (at most `aegis.documents.analysis.max-text-chars`,
+  the household's house addresses (or "none known"), the document's current labels and the archive's OCR text (at most `aegis.documents.analysis.max-text-chars`,
   default 20,000, cut visibly). Title, upload filename and text are
   framed with `UntrustedContent`; the system prompt tells the model to report instructions aimed at an AI as the
   `EMBEDDED_INSTRUCTIONS` flag and to classify by content. The model cannot write anything: its answer only feeds
@@ -122,7 +122,16 @@ evidenced values and keeps a suggestion only where a member's judgment adds some
 | Unknown topic | never created automatically | new-name suggestion as above |
 | Title | a filename-derived title is still unchanged when the result is applied, and no blocking flag is set; applied at most once | suggestion; a title a member chose or a title generated earlier is never replaced |
 | Issue date | its quote is document text and spells out that date (German or English notations), not in the future beyond one year and not before 1900 | `UNVERIFIED`, `CONFLICTING` or `UNKNOWN`; never used in names |
-| Subject (house or person) | the quote is verified in the text, the confidence is at least 0.85, no blocking flag is set, and the quote names the subject: the person's display name or one of their further names as whole words, or one of the configured house addresses (`aegis.documents.analysis.house-addresses`, empty by default) | suggestion with quote; accepting adds the subject |
+| Subject (house or person) | the quote is verified in the text, the confidence is at least 0.85, no blocking flag is set, and the quote names the subject: the person's display name or one of their further names as whole words, or one of the household's house addresses as whole words (see below) | suggestion with quote; accepting adds the subject |
+
+**House addresses.** How documents name the house is household knowledge, not configuration: any member keeps up to
+five addresses of at most 120 characters in Settings (`GET`/`PUT /api/house-addresses`, issue #185), for example
+"Lindenweg 12" and the form with postcode and town. They are stored in the documents context
+(`house_address_book` with an optimistic version and the member who changed them last, `house_addresses` in their
+order); blank entries and repeats ignoring case are dropped. Until a member stores the list the first time, an
+existing installation keeps using `aegis.documents.analysis.house-addresses` (empty by default); once stored, the
+household's list wins, even when it is empty. The portable export carries the stored list in `catalog.json` from
+schema 13 on; a restore adopts it only when the restoring household has not stored its own.
 
 **Similar names.** Two names are similar when they are equal after removing case, diacritics and punctuation, when
 the words of one appear in order in the other ("Telekom" and "Telekom Deutschland GmbH"), when one compact form
@@ -196,7 +205,8 @@ count as chosen by a member.
   review inbox is issue #50.
 - A run may add subjects and create organization labels. Both are visible on the document as applied by the run,
   with their quote, and can be kept or undone; the review inbox only lists what still needs a decision.
-- House subjects are applied only once the household configures the house's addresses; until then they stay
-  suggestions.
+- House subjects are applied only once the household names the house's addresses in Settings; until then they stay
+  suggestions. A document that spells the address differently (for example "Str." for "Straße") needs that
+  spelling as a further address.
 - Evidence matching is literal after folding width, case, whitespace and soft hyphens; values whose quote poor OCR
   garbled therefore stay suggestions, which is intended.

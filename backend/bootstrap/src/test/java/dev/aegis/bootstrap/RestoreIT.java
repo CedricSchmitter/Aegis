@@ -263,7 +263,7 @@ class RestoreIT extends PostgresIT {
             ExportSummary export = createExport.export(anna);
             String exported = Files.readString(Path.of(export.location()).resolve("data/members.json"));
             // Pretty-printed JSON: allow spaces around the colons.
-            assertThat(exported).containsPattern("\"schemaVersion\"\\s*:\\s*12")
+            assertThat(exported).containsPattern("\"schemaVersion\"\\s*:\\s*13")
                     .containsPattern("\"palette\"\\s*:\\s*\"CORPO\"")
                     .containsPattern("\"palette\"\\s*:\\s*\"NOMAD\"")
                     .containsPattern("\"effects\"\\s*:\\s*false");
@@ -309,7 +309,7 @@ class RestoreIT extends PostgresIT {
         Path generation = Path.of(export.location());
         // Pretty-printed JSON: allow spaces around the colons.
         assertThat(Files.readString(generation.resolve("data/documents.json")))
-                .containsPattern("\"schemaVersion\"\\s*:\\s*12")
+                .containsPattern("\"schemaVersion\"\\s*:\\s*13")
                 .containsPattern("\"pageEditId\"\\s*:\\s*\"" + pageEdit + "\"")
                 .containsPattern("\"sourceDocumentId\"\\s*:\\s*\"" + source + "\"");
         assertThat(Files.readString(generation.resolve("readable/documents.csv")))

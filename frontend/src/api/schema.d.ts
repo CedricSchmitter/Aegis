@@ -1246,6 +1246,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/house-addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The addresses documents use for the household's house */
+        get: operations["getHouseAddresses"];
+        /** Replace the household's house addresses */
+        put: operations["replaceHouseAddresses"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labels": {
         parameters: {
             query?: never;
@@ -2807,6 +2825,21 @@ export interface components {
             reason: string;
             /** @enum {string} */
             state: "OK" | "UNCHECKED" | "PROBLEM";
+        };
+        HouseAddressesDto: {
+            addresses: string[];
+            /** Format: date-time */
+            changedAt?: string | null;
+            changedBy?: string | null;
+            /** @enum {string} */
+            source: "HOUSEHOLD" | "CONFIGURATION" | "NONE";
+            /** Format: int64 */
+            version: number;
+        };
+        HouseAddressesRequest: {
+            addresses: string[];
+            /** Format: int64 */
+            expectedVersion: number;
         };
         ImplicationsRequest: {
             /** Format: int64 */
@@ -5410,6 +5443,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ExportSummaryDto"];
+                };
+            };
+        };
+    };
+    getHouseAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HouseAddressesDto"];
+                };
+            };
+        };
+    };
+    replaceHouseAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HouseAddressesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HouseAddressesDto"];
                 };
             };
         };
