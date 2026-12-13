@@ -41,6 +41,7 @@ final class CatalogFixture {
     final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     final InMemoryDocumentAnalysisRepository analyses = new InMemoryDocumentAnalysisRepository();
     final InMemoryDocumentHistoryRepository history = new InMemoryDocumentHistoryRepository();
+    final InMemoryHouseAddressRepository houseAddresses = new InMemoryHouseAddressRepository();
     final DocumentHistoryRecorder recorder = recorder(analyses);
 
     final CategoryService categoryService = new CategoryService(categories, labels, classifications, documents,
@@ -56,6 +57,10 @@ final class CatalogFixture {
             placements, documents, lock, access, clock);
 
     /** A recorder over the given analyses, for tests that keep their own analysis repository. */
+    HouseAddressService houses(AnalysisSettings settings) {
+        return new HouseAddressService(houseAddresses, settings, access, clock);
+    }
+
     DocumentHistoryRecorder recorder(InMemoryDocumentAnalysisRepository analysisRepository) {
         return new DocumentHistoryRecorder(documents, classifications, analysisRepository, history, clock);
     }

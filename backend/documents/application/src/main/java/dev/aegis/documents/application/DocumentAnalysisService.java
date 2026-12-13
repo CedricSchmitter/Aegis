@@ -109,6 +109,7 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
     private final ClassificationViews classificationViews;
     private final DocumentPresenter presenter;
     private final HouseholdPersons persons;
+    private final HouseAddressService houses;
     private final HouseholdAccess access;
     private final AnalysisSettings settings;
     private final Clock clock;
@@ -119,7 +120,7 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
             DocumentCatalog catalog, ProposeClassification proposals, LabelCommands labelCommands, CatalogLock lock,
             PaperlessArchive archive, AnalysisRuns runs, ClassificationViews classificationViews,
             DocumentPresenter presenter, HouseholdPersons persons, HouseholdAccess access, AnalysisSettings settings,
-            Clock clock, DocumentHistoryRecorder history) {
+            HouseAddressService houses, Clock clock, DocumentHistoryRecorder history) {
         this.documents = documents;
         this.analyses = analyses;
         this.classifications = classifications;
@@ -136,6 +137,7 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
         this.persons = persons;
         this.access = access;
         this.settings = settings;
+        this.houses = houses;
         this.clock = clock;
         this.history = history;
     }
@@ -462,7 +464,8 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
                 document.originalFilename(), shown, truncated, vocabulary, folders, currentFolder,
                 classification.labels(), Subjects.toViews(document.subjects()),
                 OrganizationCatalogs.folders(tree, loaded, catalog.documentsPerLabelAndCategory(Facet.ORGANIZATION)),
-                OrganizationCatalogs.similar(loaded, shown), ArchiveTextCheck.amountOf(text).name());
+                OrganizationCatalogs.similar(loaded, shown), ArchiveTextCheck.amountOf(text).name(),
+                houses.effective());
     }
 
     @Override
@@ -517,6 +520,7 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
         List<SubjectDecision> subjects = new ArrayList<>();
         Map<MemberId, List<String>> names = new LinkedHashMap<>();
         persons.named().forEach(person -> names.put(person.id(), person.names()));
+        List<String> houseAddresses = houses.effective();
         for (SubjectClaim claim : proposal.subjects()) {
             // A member claim must name a person the classifier was shown; any other id is dropped.
             Optional<Subject> subject = subject(claim.kind(), claim.memberId())
@@ -526,7 +530,7 @@ public class DocumentAnalysisService implements DocumentAnalysisCommands, Automa
             if (subject.isPresent() && !document.subjects().contains(subject.get())
                     && ClassificationPolicy.offersCandidate(confidence, evidenced)
                     && subjects.stream().noneMatch(s -> subject(s.kind(), s.memberId()).equals(subject))) {
-                List<String> known = subject.get().memberId().map(names::get).orElse(settings.houseAddresses());
+                List<String> known = subject.get().memberId().map(names::get).orElse(houseAddresses);
                 boolean apply = ClassificationPolicy.appliesSubject(blocked, confidence, evidenced,
                         Evidence.mentions(claim.evidence(), known));
                 subjects.add(new SubjectDecision(subject.get().kind().name(), subject.get().memberId().orElse(null),

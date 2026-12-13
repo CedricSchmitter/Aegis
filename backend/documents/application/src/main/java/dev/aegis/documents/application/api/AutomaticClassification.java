@@ -72,15 +72,17 @@ public interface AutomaticClassification {
      * {@code maxTextChars}); {@code labels} are the document's own effective labels and pending suggestions.
      * {@code textRecognition} is how much text the whole OCR text holds ({@code NONE}, {@code LITTLE} or
      * {@code RECOGNIZED}, the measure of the archive text check), so a page image can stand in when it is little.
+     * {@code houseAddresses} are how documents name the household's house; empty when none are known.
      */
     record Input(DocumentId id, int generation, long classificationVersion, String title, String titleOrigin,
             String originalFilename, String text, boolean textTruncated, List<VocabularyEntry> vocabulary,
             FolderCatalog folders, List<String> currentFolderPath, List<LabelChip> labels,
             List<SubjectView> subjects, List<OrganizationFolders> organizationFolders,
-            List<SimilarLabel> similarLabels, String textRecognition) {
+            List<SimilarLabel> similarLabels, String textRecognition, List<String> houseAddresses) {
         public Input {
             organizationFolders = List.copyOf(organizationFolders);
             similarLabels = List.copyOf(similarLabels);
+            houseAddresses = List.copyOf(houseAddresses);
         }
 
         public Input(DocumentId id, int generation, long classificationVersion, String title, String titleOrigin,
@@ -88,7 +90,7 @@ public interface AutomaticClassification {
                 FolderCatalog folders, List<String> currentFolderPath, List<LabelChip> labels,
                 List<SubjectView> subjects) {
             this(id, generation, classificationVersion, title, titleOrigin, originalFilename, text, textTruncated,
-                    vocabulary, folders, currentFolderPath, labels, subjects, List.of(), List.of(), "RECOGNIZED");
+                    vocabulary, folders, currentFolderPath, labels, subjects, List.of(), List.of(), "RECOGNIZED", List.of());
         }
     }
 

@@ -6,6 +6,7 @@ import dev.aegis.contracts.application.api.ImportContract;
 import dev.aegis.documents.application.api.DerivationPortability;
 import dev.aegis.documents.application.api.DerivationPortability.DerivationRecord;
 import dev.aegis.documents.application.api.DerivationPortability.RangeRecord;
+import dev.aegis.documents.application.api.HouseAddressPortability;
 import dev.aegis.documents.application.api.ImportCatalog;
 import dev.aegis.documents.application.api.ImportCatalog.AssignmentImport;
 import dev.aegis.documents.application.api.ImportCatalog.CatalogImportResult;
@@ -88,13 +89,15 @@ public class RestoreService implements RestoreExport {
     private final ImportContract importContract;
     private final ReviewPortability reviews;
     private final DerivationPortability derivations;
+    private final HouseAddressPortability houseAddresses;
     private final HouseholdAccess access;
     private final SecureRandom random = new SecureRandom();
 
     public RestoreService(ExportSourceOpener opener, ExportSerializer serializer, MemberDirectory members,
             ProvisionMembers provisioning, ImportDocument importDocument, ImportCatalog importCatalog,
             ImportDocumentAnalysis importAnalysis, ImportTask importTask, ImportContract importContract,
-            ReviewPortability reviews, DerivationPortability derivations, HouseholdAccess access) {
+            ReviewPortability reviews, DerivationPortability derivations, HouseAddressPortability houseAddresses,
+            HouseholdAccess access) {
         this.opener = opener;
         this.serializer = serializer;
         this.members = members;
@@ -106,6 +109,7 @@ public class RestoreService implements RestoreExport {
         this.importContract = importContract;
         this.reviews = reviews;
         this.derivations = derivations;
+        this.houseAddresses = houseAddresses;
         this.access = access;
     }
 
@@ -171,7 +175,10 @@ public class RestoreService implements RestoreExport {
         }
     }
 
-    /** Folder tree and vocabulary; absent in schema 1 exports, which restore without classifications. */
+    /**
+     * Folder tree and vocabulary, absent in schema 1 exports, which restore without classifications; from schema 13
+     * also the stored house addresses, which a household that already stored its own keeps.
+     */
     private CatalogImportResult restoreCatalog(Actor actor, ExportSource source, List<MemberId> persons,
             List<String> warnings) throws IOException {
         if (!source.exists(ExportFormat.CATALOG_JSON)) {
@@ -189,6 +196,9 @@ public class RestoreService implements RestoreExport {
                         s.memberId() == null ? null : MemberId.of(s.memberId()))).toList(), persons))).toList();
         CatalogImportResult result = importCatalog.importCatalog(actor, labels, folders);
         warnings.addAll(result.warnings());
+        if (catalog.houseAddresses() != null) {
+            houseAddresses.restoreHouseAddresses(actor, catalog.houseAddresses()).ifPresent(warnings::add);
+        }
         return result;
     }
 
