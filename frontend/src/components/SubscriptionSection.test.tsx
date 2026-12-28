@@ -14,7 +14,6 @@ const subscription = (fields: Partial<AiSubscription> = {}): AiSubscription => (
   version: "2.1.346",
   loginExpiresAt: "2027-01-09T06:24:58Z",
   renewal: "NOT_DUE",
-  update: null,
   ...fields,
 });
 
