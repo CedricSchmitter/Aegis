@@ -4,10 +4,12 @@ import dev.aegis.assistant.adapters.rest.AiDtos.AiOverviewDto;
 import dev.aegis.assistant.adapters.rest.AiDtos.ChooseModelRequest;
 import dev.aegis.assistant.adapters.rest.AiDtos.RunDto;
 import dev.aegis.assistant.adapters.rest.AiDtos.SetCostLimitsRequest;
+import dev.aegis.assistant.adapters.rest.AiDtos.SubscriptionDto;
 import dev.aegis.assistant.application.api.AiLimitCommands;
 import dev.aegis.assistant.application.api.AiModelCommands;
 import dev.aegis.assistant.application.api.AiRunCommands;
 import dev.aegis.assistant.application.api.AiRunQueries;
+import dev.aegis.assistant.application.api.SubscriptionMaintenance;
 import dev.aegis.shared.Actor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,13 +35,15 @@ public class AiController {
     private final AiRunCommands commands;
     private final AiModelCommands models;
     private final AiLimitCommands limits;
+    private final SubscriptionMaintenance subscription;
 
     public AiController(AiRunQueries queries, AiRunCommands commands, AiModelCommands models,
-            AiLimitCommands limits) {
+            AiLimitCommands limits, SubscriptionMaintenance subscription) {
         this.queries = queries;
         this.commands = commands;
         this.models = models;
         this.limits = limits;
+        this.subscription = subscription;
     }
 
     @Operation(operationId = "aiOverview", summary = "Configured workloads, budgets and today's AI spending")
@@ -67,6 +71,21 @@ public class AiController {
             @RequestBody SetCostLimitsRequest body) {
         return AiOverviewDto.from(limits.setCostLimits(actor, workload, body.dailyCostLimit(), body.maxRunCost(),
                 body.expectedVersion()));
+    }
+
+    @Operation(operationId = "aiSubscription", summary = "Version and sign-in state of the subscription's Claude CLI")
+    @GetMapping("/subscription")
+    public SubscriptionDto subscription(Actor actor) {
+        return SubscriptionDto.from(subscription.status(actor));
+    }
+
+    @Operation(operationId = "updateAiCli", summary = "Start the update of the subscription's Claude CLI",
+            description = "Runs in the background; a running update is not started twice. Its progress and result "
+                    + "are part of the subscription state.")
+    @PostMapping("/subscription/update")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public SubscriptionDto updateCli(Actor actor) {
+        return SubscriptionDto.from(subscription.startUpdate(actor));
     }
 
     @Operation(operationId = "listAiRuns", summary = "Most recent AI runs of the household")

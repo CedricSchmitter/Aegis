@@ -22,6 +22,25 @@ FAKE_CLI = """#!{python}
 import json, os, sys, time
 record = {record!r}
 args = sys.argv[1:]
+here = os.path.dirname(os.path.abspath(__file__))
+if args == ["--version"]:
+    updated = os.path.exists(os.path.join(here, "updated"))
+    print("2.1.400 (Claude Code)" if updated else "2.1.346 (Claude Code)")
+    sys.exit(0)
+if args == ["auth", "status"]:
+    signed_out = os.path.exists(os.path.join(here, "signed-out"))
+    print(json.dumps({{"loggedIn": not signed_out, "email": "owner@example.org", "orgName": "Owner",
+                      "loginExpiresAt": None if signed_out else "2027-01-09T06:24:58.779Z"}}))
+    sys.exit(1 if signed_out else 0)
+if args == ["update"]:
+    with open(os.path.join(here, "update-starts"), "a") as starts:
+        starts.write("x")
+    while os.path.exists(os.path.join(here, "hold-update")):
+        time.sleep(0.05)
+    if os.path.exists(os.path.join(here, "fail-update")):
+        sys.exit(1)
+    open(os.path.join(here, "updated"), "w").close()
+    sys.exit(0)
 model = args[args.index("--model") + 1]
 system_file = args[args.index("--system-prompt-file") + 1]
 with open(system_file, encoding="utf-8") as stream:
@@ -78,6 +97,22 @@ class ValidationTest(unittest.TestCase):
         for raw in invalid:
             with self.subTest(raw=raw[:60]), self.assertRaises(runner.Rejected):
                 runner.validate(raw)
+
+
+class MaintenanceRequestTest(unittest.TestCase):
+    def test_tells_maintenance_from_model_calls(self):
+        self.assertIsNone(runner.maintenance_operation(json.dumps(request())))
+        for operation in ("status", "update"):
+            raw = json.dumps({"protocol": 1, "operation": operation})
+            self.assertEqual(operation, runner.maintenance_operation(raw))
+
+    def test_rejects_unknown_operations_and_any_argument(self):
+        for invalid in [{"protocol": 1, "operation": "login"}, {"protocol": 1, "operation": None},
+                        {"protocol": 2, "operation": "status"}, {"operation": "status"},
+                        {"protocol": 1, "operation": ["update"]},
+                        {"protocol": 1, "operation": "update", "version": "1.0.0"}, request(operation="status")]:
+            with self.subTest(request=invalid), self.assertRaises(runner.Rejected):
+                runner.maintenance_operation(json.dumps(invalid))
 
 
 class CommandTest(unittest.TestCase):
@@ -175,6 +210,64 @@ class ExecutionTest(FakeCliCase):
         self.assertEqual("cli_unavailable", response["status"])
 
 
+@unittest.skipUnless(POSIX, "starts processes in their own session; runs on the Aegis VM")
+class MaintenanceTest(FakeCliCase):
+    def flag(self, name):
+        path = Path(self.temp.name) / name
+        path.touch()
+        return path
+
+    def finished_update(self, maintenance):
+        for _ in range(100):
+            update = maintenance.status()["cli"]["update"]
+            if update["state"] != "running":
+                return update
+            time.sleep(0.05)
+        self.fail("the update did not finish")
+
+    def test_status_reports_version_and_sign_in_without_the_account(self):
+        response = runner.Maintenance(str(self.cli)).status()
+        self.assertEqual({"status": "completed", "cli": {
+            "version": "2.1.346", "loggedIn": True, "loginExpiresAt": "2027-01-09T06:24:58.779Z", "update": None}},
+            response)
+        self.assertNotIn("example.org", json.dumps(response))
+
+    def test_status_reports_a_signed_out_cli(self):
+        self.flag("signed-out")
+        cli = runner.Maintenance(str(self.cli)).status()["cli"]
+        self.assertIs(False, cli["loggedIn"])
+        self.assertIsNone(cli["loginExpiresAt"])
+
+    def test_update_runs_once_in_the_background_and_reports_both_versions(self):
+        hold = self.flag("hold-update")
+        maintenance = runner.Maintenance(str(self.cli))
+        self.assertEqual("running", maintenance.start_update()["cli"]["update"]["state"])
+        self.assertEqual("running", maintenance.start_update()["cli"]["update"]["state"])
+        hold.unlink()
+        update = self.finished_update(maintenance)
+        self.assertEqual(("succeeded", "2.1.346", "2.1.400"),
+                         (update["state"], update["fromVersion"], update["toVersion"]))
+        self.assertEqual("x", (Path(self.temp.name) / "update-starts").read_text())
+
+    def test_failed_and_overdue_updates_are_reported_and_can_be_repeated(self):
+        fail = self.flag("fail-update")
+        maintenance = runner.Maintenance(str(self.cli))
+        maintenance.start_update()
+        self.assertEqual("failed", self.finished_update(maintenance)["state"])
+        fail.unlink()
+        maintenance.start_update()
+        self.assertEqual("succeeded", self.finished_update(maintenance)["state"])
+        self.flag("hold-update")
+        overdue = runner.Maintenance(str(self.cli), update_timeout=0.3)
+        overdue.start_update()
+        self.assertEqual("failed", self.finished_update(overdue)["state"])
+
+    def test_missing_cli_is_reported(self):
+        maintenance = runner.Maintenance(str(self.cli) + "-missing")
+        self.assertEqual("cli_unavailable", maintenance.status()["status"])
+        self.assertEqual("cli_unavailable", maintenance.start_update()["status"])
+
+
 @unittest.skipUnless(UNIX_SOCKETS, "needs Unix sockets; runs on the Aegis VM")
 class ServerTest(FakeCliCase):
     def start(self, max_concurrent=2):
@@ -213,6 +306,18 @@ class ServerTest(FakeCliCase):
         response = self.answer(self.connect())
         self.assertEqual(1, response["protocol"])
         self.assertEqual("completed", response["status"])
+
+    def test_answers_maintenance_requests_even_when_every_slot_is_taken(self):
+        self.start(max_concurrent=1)
+        slow = self.connect(model="slow")
+        self.wait_for_record()
+        client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        client.connect(self.socket_path)
+        client.sendall(b'{"protocol":1,"operation":"status"}\n')
+        response = self.answer(client)
+        self.assertEqual((1, "completed", "2.1.346"),
+                         (response["protocol"], response["status"], response["cli"]["version"]))
+        slow.close()
 
     def test_invalid_requests_start_nothing(self):
         self.start()

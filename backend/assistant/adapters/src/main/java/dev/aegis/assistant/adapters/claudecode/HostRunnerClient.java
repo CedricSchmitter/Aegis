@@ -58,10 +58,22 @@ final class HostRunnerClient implements ClaudeCli {
 
     @Override
     public Output run(Call call) {
-        byte[] request = request(call);
+        return interpret(exchange(request(call), call.timeout().plus(grace)));
+    }
+
+    /** Sends a maintenance operation of the runner and returns the state of the CLI it reports. */
+    Map<?, ?> maintain(String operation, Duration timeout) {
+        Map<?, ?> answer = answer(exchange(line(Map.of("protocol", PROTOCOL, "operation", operation)), timeout));
+        if (!"completed".equals(answer.get("status")) || !(answer.get("cli") instanceof Map<?, ?> cli)) {
+            throw failure(answer);
+        }
+        return cli;
+    }
+
+    private byte[] exchange(byte[] request, Duration deadline) {
         AtomicBoolean finished = new AtomicBoolean();
         try (SocketChannel channel = SocketChannel.open(StandardProtocolFamily.UNIX)) {
-            CompletableFuture.delayedExecutor(call.timeout().plus(grace).toMillis(), TimeUnit.MILLISECONDS)
+            CompletableFuture.delayedExecutor(deadline.toMillis(), TimeUnit.MILLISECONDS)
                     .execute(() -> {
                         if (finished.compareAndSet(false, true)) {
                             closeQuietly(channel);
@@ -74,18 +86,18 @@ final class HostRunnerClient implements ClaudeCli {
             }
             byte[] response = readAll(channel);
             if (!finished.compareAndSet(false, true)) {
-                throw overdue(call.timeout().plus(grace));
+                throw overdue(deadline);
             }
-            return interpret(response);
+            return response;
         } catch (ClosedByInterruptException interrupted) {
             Thread.currentThread().interrupt();
             throw new ModelCallException(FailureCategory.INTERRUPTED, "attempt.interrupted",
                     "the call was interrupted");
         } catch (AsynchronousCloseException closed) {
-            throw overdue(call.timeout().plus(grace));
+            throw overdue(deadline);
         } catch (IOException unreachable) {
             if (!finished.compareAndSet(false, true)) {
-                throw overdue(call.timeout().plus(grace));
+                throw overdue(deadline);
             }
             throw new ModelCallException(FailureCategory.PROVIDER_UNAVAILABLE, "provider.unreachable",
                     "the Claude Code host runner could not be reached: " + unreachable.getClass().getSimpleName());
@@ -105,7 +117,11 @@ final class HostRunnerClient implements ClaudeCli {
         fields.put("maxTurns", call.maxTurns());
         fields.put("maxOutputTokens", call.maxOutputTokens());
         fields.put("timeoutSeconds", Math.max(1, (call.timeout().toMillis() + 999) / 1000));
-        // Serialized JSON contains no raw line breaks, so one line is one request.
+        return line(fields);
+    }
+
+    /** Serialized JSON contains no raw line breaks, so one line is one request. */
+    private byte[] line(Map<String, Object> fields) {
         return (json.writeValueAsString(fields) + "\n").getBytes(StandardCharsets.UTF_8);
     }
 
@@ -125,6 +141,15 @@ final class HostRunnerClient implements ClaudeCli {
     }
 
     Output interpret(byte[] response) {
+        Map<?, ?> answer = answer(response);
+        if (!"completed".equals(answer.get("status"))) {
+            throw failure(answer);
+        }
+        return new Output(answer.get("exitCode") instanceof Number exit ? exit.intValue() : -1,
+                text(answer.get("stdout"), Integer.MAX_VALUE), text(answer.get("stderr"), Integer.MAX_VALUE));
+    }
+
+    private Map<?, ?> answer(byte[] response) {
         Map<?, ?> answer;
         try {
             Object value = json.readValue(new String(response, StandardCharsets.UTF_8).strip(), Object.class);
@@ -136,18 +161,20 @@ final class HostRunnerClient implements ClaudeCli {
             throw new ModelCallException(FailureCategory.INVALID_OUTPUT, "provider.invalidResponse",
                     "the Claude Code host runner answered without a readable protocol " + PROTOCOL + " response");
         }
+        return answer;
+    }
+
+    private static ModelCallException failure(Map<?, ?> answer) {
         String message = "Claude Code host runner: " + text(answer.get("message"), 240);
         return switch (String.valueOf(answer.get("status"))) {
-            case "completed" -> new Output(answer.get("exitCode") instanceof Number exit ? exit.intValue() : -1,
-                    text(answer.get("stdout"), Integer.MAX_VALUE), text(answer.get("stderr"), Integer.MAX_VALUE));
-            case "timeout" -> throw new ModelCallException(FailureCategory.TIMEOUT, "provider.timeout", message);
-            case "busy" -> throw new ModelCallException(FailureCategory.PROVIDER_UNAVAILABLE, "provider.busy",
+            case "timeout" -> new ModelCallException(FailureCategory.TIMEOUT, "provider.timeout", message);
+            case "busy" -> new ModelCallException(FailureCategory.PROVIDER_UNAVAILABLE, "provider.busy",
                     message);
-            case "rejected" -> throw new ModelCallException(FailureCategory.INVALID_REQUEST,
+            case "rejected" -> new ModelCallException(FailureCategory.INVALID_REQUEST,
                     "provider.invalidRequest", message);
-            case "cli_unavailable" -> throw new ModelCallException(FailureCategory.NOT_CONFIGURED,
+            case "cli_unavailable" -> new ModelCallException(FailureCategory.NOT_CONFIGURED,
                     "provider.cliUnavailable", message);
-            default -> throw new ModelCallException(FailureCategory.PROVIDER_UNAVAILABLE, "provider.unavailable",
+            default -> new ModelCallException(FailureCategory.PROVIDER_UNAVAILABLE, "provider.unavailable",
                     message);
         };
     }

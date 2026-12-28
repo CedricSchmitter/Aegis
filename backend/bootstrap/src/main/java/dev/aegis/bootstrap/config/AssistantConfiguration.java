@@ -7,6 +7,7 @@ import dev.aegis.assistant.application.ConnectionCheckHandler;
 import dev.aegis.assistant.application.RunExecution;
 import dev.aegis.assistant.application.RunExecutionService;
 import dev.aegis.assistant.application.RunExecutor;
+import dev.aegis.assistant.application.SubscriptionService;
 import dev.aegis.assistant.application.WorkloadHandler;
 import dev.aegis.assistant.application.chat.ChatHandler;
 import dev.aegis.assistant.application.chat.ChatRetrieval;
@@ -20,11 +21,13 @@ import dev.aegis.assistant.application.api.AiRunStatusQuery;
 import dev.aegis.assistant.application.api.ChatCommands;
 import dev.aegis.assistant.application.api.ChatQueries;
 import dev.aegis.assistant.application.api.RequestAiRun;
+import dev.aegis.assistant.application.api.SubscriptionMaintenance;
 import dev.aegis.assistant.application.ports.AiLock;
 import dev.aegis.assistant.application.ports.AiTool;
 import dev.aegis.assistant.application.ports.EffectLedger;
 import dev.aegis.assistant.application.ports.ModelGateway;
 import dev.aegis.assistant.application.ports.RunScheduler;
+import dev.aegis.assistant.application.ports.SubscriptionCli;
 import dev.aegis.assistant.domain.AiRunRepository;
 import dev.aegis.assistant.domain.Workload;
 import dev.aegis.assistant.domain.WorkloadCostLimitsRepository;
@@ -160,6 +163,12 @@ public class AssistantConfiguration {
     @Bean
     AiRunStatusQuery aiRunStatusQuery(AssistantServices services, PlatformTransactionManager tm) {
         return TransactionalProxy.wrap(AiRunStatusQuery.class, services.runs(), tm);
+    }
+
+    /** Without a transaction: it only talks to the host runner, which can take seconds to answer. */
+    @Bean
+    SubscriptionMaintenance subscriptionMaintenance(SubscriptionCli cli, HouseholdAccess access, Clock clock) {
+        return new SubscriptionService(cli, access, clock);
     }
 
     @Bean

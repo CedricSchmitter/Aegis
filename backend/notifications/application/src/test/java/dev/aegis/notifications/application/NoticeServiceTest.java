@@ -192,7 +192,8 @@ class NoticeServiceTest {
     void everyKindHasExactlyOnePlaceInTheInbox() {
         assertThat(NoticeKind.placedAs(NoticeKind.Placement.MESSAGE)).containsExactlyInAnyOrder(
                 NoticeKind.TASK_ASSIGNED, NoticeKind.TASK_COMPLETED, NoticeKind.CONTRACT_CANCELLATION_REMINDER,
-                NoticeKind.JOB_STALE, NoticeKind.BACKUP_FAILED, NoticeKind.DISK_SPACE_LOW);
+                NoticeKind.JOB_STALE, NoticeKind.BACKUP_FAILED, NoticeKind.DISK_SPACE_LOW,
+                NoticeKind.AI_LOGIN_EXPIRING);
         assertThat(NoticeKind.placedAs(NoticeKind.Placement.REVIEW_CARD))
                 .containsExactlyInAnyOrder(NoticeKind.REVIEW_ITEM, NoticeKind.DOCUMENT_ARCHIVAL_FAILED);
         assertThat(NoticeKind.placedAs(NoticeKind.Placement.RETIRED)).containsExactly(NoticeKind.DOCUMENT_ARCHIVED);

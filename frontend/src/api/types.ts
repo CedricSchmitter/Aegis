@@ -33,6 +33,7 @@ export type BulkAnalysisDto = Schemas["BulkAnalysisDto"];
 export type BulkPreviewDto = Schemas["BulkPreviewDto"];
 export type BulkScopeDto = Schemas["BulkScopeDto"];
 export type AiRun = Schemas["RunDto"];
+export type AiSubscription = Schemas["AiSubscriptionDto"];
 export type ContractDto = Schemas["ContractDto"];
 export type ContractSummaryDto = Schemas["SummaryDto"];
 export type ContractFactDto = Schemas["FactDto"];

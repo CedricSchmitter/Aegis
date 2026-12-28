@@ -14,7 +14,7 @@ public enum PushCategory {
     DEADLINES,
     /** A review card waits in the inbox. */
     REVIEW,
-    /** A job, the backup or the disk needs attention. */
+    /** A job, the backup, the disk or the AI sign-in needs attention. */
     SYSTEM;
 
     /** The category of a notice kind; empty for a retired kind, which is never pushed. */
@@ -23,7 +23,7 @@ public enum PushCategory {
             case TASK_ASSIGNED, TASK_COMPLETED -> Optional.of(TASKS);
             case CONTRACT_CANCELLATION_REMINDER -> Optional.of(DEADLINES);
             case REVIEW_ITEM, DOCUMENT_ARCHIVAL_FAILED -> Optional.of(REVIEW);
-            case JOB_STALE, BACKUP_FAILED, DISK_SPACE_LOW -> Optional.of(SYSTEM);
+            case JOB_STALE, BACKUP_FAILED, DISK_SPACE_LOW, AI_LOGIN_EXPIRING -> Optional.of(SYSTEM);
             case DOCUMENT_ARCHIVED -> Optional.empty();
         };
     }

@@ -517,7 +517,13 @@
       "CONTRACT_CANCELLATION_REMINDER": "Review cancellation for “{{contractName}}” by {{cancellationDeadline}}.",
       "JOB_STALE": "A background job is not running as planned. See the status page for details.",
       "BACKUP_FAILED": "The external backup is not working. See the status page for details.",
-      "DISK_SPACE_LOW": "Storage is running low. See the status page for details."
+      "DISK_SPACE_LOW": "Storage is running low. See the status page for details.",
+      "AI_LOGIN_EXPIRING": "The Claude sign-in needs to be renewed. The status page shows how."
+    },
+    "aiLogin": {
+      "DUE": "The Claude sign-in ends on {{date}} at the latest. The status page shows how to renew it.",
+      "URGENT": "The Claude sign-in can end any time now, on {{date}} at the latest. The status page shows how to renew it.",
+      "SIGNED_OUT": "The Claude sign-in has expired. AI runs through the subscription fail until you sign in again. The status page shows how."
     },
     "jobStale": {
       "STALE": "The background job “{{job}}” has stopped running as planned. Last successful run: {{lastSuccess}}.",
@@ -817,6 +823,27 @@
     "configured": "An AI provider is set up on the server.",
     "notConfigured": "No AI provider is set up.",
     "memberNotAllowed": "Without an API key, AI uses a personal Claude subscription that is not enabled for your account.",
+    "subscription": {
+      "title": "Claude subscription",
+      "signedIn": "Signed in.",
+      "signedInUntil": "Signed in until {{date}} at the latest. The sign-in can end a few days earlier.",
+      "state": {
+        "SIGNED_OUT": "Not signed in. AI runs through the subscription fail until you sign in again.",
+        "UNAVAILABLE": "The state of the Claude CLI cannot be read right now."
+      },
+      "version": "Claude CLI {{version}}",
+      "update": "Update Claude CLI",
+      "updating": "Updating …",
+      "updateHint": "New Claude models often reach the subscription only after an update.",
+      "updateRunning": "The Claude CLI is being updated. This can take a few minutes.",
+      "updated": "Updated to version {{version}}.",
+      "upToDate": "Version {{version}} is already the newest.",
+      "updateFailed": "The update failed. The previous version stays in use.",
+      "renewTitle": "Sign in again",
+      "renewSteps": "Run this command in PowerShell on the prepared Windows PC. Then open the address it shows, sign in to Claude and paste the code into the terminal if one is shown.",
+      "copy": "Copy command",
+      "copied": "Copied"
+    },
     "provider": {
       "anthropic": "Claude API",
       "claude-code": "Claude subscription"

@@ -137,14 +137,17 @@ import dev.aegis.review.application.ports.ReviewProducer;
 import dev.aegis.review.domain.ReviewRepository;
 import dev.aegis.operations.adapters.jobs.JobHealthWatchTask;
 import dev.aegis.operations.application.IntegrationStatusService;
+import dev.aegis.operations.application.AiLoginWatchService;
 import dev.aegis.operations.application.JobHealthWatchService;
 import dev.aegis.operations.application.StorageHealthService;
 import dev.aegis.operations.application.StorageHealthWatchService;
 import dev.aegis.operations.application.StorageLimits;
+import dev.aegis.operations.application.api.AiLoginWatch;
 import dev.aegis.operations.application.api.JobHealthWatch;
 import dev.aegis.operations.application.api.RecurringJob;
 import dev.aegis.operations.application.api.StorageHealthWatch;
 import dev.aegis.operations.application.api.SystemStatusQuery;
+import dev.aegis.operations.application.ports.AiLoginSource;
 import dev.aegis.operations.application.ports.BackupStateSource;
 import dev.aegis.operations.application.ports.DataStorageSource;
 import dev.aegis.operations.application.ports.HealthCheckSource;
@@ -776,6 +779,12 @@ public class UseCaseConfiguration {
     StorageHealthWatch storageHealthWatch(StorageHealthService storage, StorageIncidentStore incidents,
             MemberDirectory members, PublishNotice notices, Clock clock) {
         return new StorageHealthWatchService(storage, incidents, members, notices, clock);
+    }
+
+    /** Members are reminded before the sign-in of the AI subscription ends (ADR-0031). */
+    @Bean
+    AiLoginWatch aiLoginWatch(AiLoginSource login, MemberDirectory members, PublishNotice notices, Clock clock) {
+        return new AiLoginWatchService(login, members, notices, clock);
     }
 
     /**

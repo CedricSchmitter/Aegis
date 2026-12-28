@@ -517,7 +517,13 @@
       "CONTRACT_CANCELLATION_REMINDER": "Kündigung für „{{contractName}}“ bis {{cancellationDeadline}} prüfen.",
       "JOB_STALE": "Ein Hintergrundjob läuft nicht wie geplant. Details stehen auf der Statusseite.",
       "BACKUP_FAILED": "Das externe Backup funktioniert nicht. Details stehen auf der Statusseite.",
-      "DISK_SPACE_LOW": "Der Speicherplatz wird knapp. Details stehen auf der Statusseite."
+      "DISK_SPACE_LOW": "Der Speicherplatz wird knapp. Details stehen auf der Statusseite.",
+      "AI_LOGIN_EXPIRING": "Die Claude-Anmeldung muss erneuert werden. Wie das geht, steht auf der Statusseite."
+    },
+    "aiLogin": {
+      "DUE": "Die Claude-Anmeldung endet spätestens am {{date}}. Wie du sie erneuerst, steht auf der Statusseite.",
+      "URGENT": "Die Claude-Anmeldung kann jetzt jederzeit enden, spätestens am {{date}}. Wie du sie erneuerst, steht auf der Statusseite.",
+      "SIGNED_OUT": "Die Claude-Anmeldung ist abgelaufen. KI-Läufe über das Abo scheitern bis zur neuen Anmeldung. Wie das geht, steht auf der Statusseite."
     },
     "jobStale": {
       "STALE": "Der Hintergrundjob „{{job}}“ läuft nicht mehr wie geplant. Letzter erfolgreicher Lauf: {{lastSuccess}}.",
@@ -817,6 +823,27 @@
     "configured": "Ein KI-Anbieter ist auf dem Server eingerichtet.",
     "notConfigured": "Kein KI-Anbieter eingerichtet.",
     "memberNotAllowed": "Ohne API-Schlüssel läuft die KI über ein persönliches Claude-Abo, das für dein Konto nicht freigegeben ist.",
+    "subscription": {
+      "title": "Claude-Abo",
+      "signedIn": "Angemeldet.",
+      "signedInUntil": "Angemeldet bis spätestens {{date}}. Die Anmeldung kann einige Tage früher enden.",
+      "state": {
+        "SIGNED_OUT": "Nicht angemeldet. KI-Läufe über das Abo scheitern bis zur neuen Anmeldung.",
+        "UNAVAILABLE": "Der Zustand der Claude-CLI lässt sich gerade nicht lesen."
+      },
+      "version": "Claude-CLI {{version}}",
+      "update": "Claude-CLI aktualisieren",
+      "updating": "Wird aktualisiert …",
+      "updateHint": "Neue Claude-Modelle sind über das Abo oft erst nach einer Aktualisierung verfügbar.",
+      "updateRunning": "Die Claude-CLI wird aktualisiert. Das kann einige Minuten dauern.",
+      "updated": "Aktualisiert auf Version {{version}}.",
+      "upToDate": "Version {{version}} ist bereits die neueste.",
+      "updateFailed": "Die Aktualisierung ist gescheitert. Die bisherige Version bleibt in Betrieb.",
+      "renewTitle": "Neu anmelden",
+      "renewSteps": "Führe diesen Befehl auf dem eingerichteten Windows-PC in PowerShell aus. Öffne dann die angezeigte Adresse, melde dich bei Claude an und füge den Code im Terminal ein, falls einer angezeigt wird.",
+      "copy": "Befehl kopieren",
+      "copied": "Kopiert"
+    },
     "provider": {
       "anthropic": "Claude API",
       "claude-code": "Claude-Abo"

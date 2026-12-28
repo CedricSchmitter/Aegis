@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.aegis.assistant.application.ports.ModelCallException;
+import dev.aegis.assistant.application.ports.SubscriptionCli;
 import dev.aegis.assistant.domain.FailureCategory;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -15,6 +16,7 @@ import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -107,6 +109,44 @@ class HostRunnerClientTest {
         assertThat(request.get("effort")).isEqualTo("low");
         assertThat(request.get("maxOutputTokens")).isEqualTo(2048);
         assertThat(request.get("timeoutSeconds")).as("rounded up").isEqualTo(30);
+    }
+
+    @Test
+    void readsTheStateOfTheCliAndItsLatestUpdate() throws Exception {
+        Path socket = runner(request -> "{\"protocol\":1,\"status\":\"completed\",\"cli\":{\"version\":\"2.1.400\","
+                + "\"loggedIn\":true,\"loginExpiresAt\":\"2027-01-09T06:24:58.779Z\",\"update\":{\"state\":\"succeeded\","
+                + "\"startedAt\":\"2026-12-28T12:00:00Z\",\"finishedAt\":\"2026-12-28T12:01:00Z\","
+                + "\"fromVersion\":\"2.1.346\",\"toVersion\":\"2.1.400\"}}}");
+
+        SubscriptionCli.State state = new HostRunnerSubscription(new HostRunnerClient(socket, json, GRACE)).state();
+
+        assertThat(state).isEqualTo(new SubscriptionCli.State("2.1.400", true,
+                Instant.parse("2027-01-09T06:24:58.779Z"), new SubscriptionCli.Update(
+                        SubscriptionCli.UpdateState.SUCCEEDED, Instant.parse("2026-12-28T12:00:00Z"),
+                        Instant.parse("2026-12-28T12:01:00Z"), "2.1.346", "2.1.400")));
+        assertThat(json.readValue(received.get(5, TimeUnit.SECONDS), new TypeReference<Map<String, Object>>() { }))
+                .isEqualTo(Map.of("protocol", 1, "operation", "status"));
+    }
+
+    @Test
+    void startsTheUpdateAndToleratesUnknownValues() throws Exception {
+        Path socket = runner(request -> "{\"protocol\":1,\"status\":\"completed\",\"cli\":{\"version\":null,"
+                + "\"loggedIn\":null,\"loginExpiresAt\":\"soon\",\"update\":{\"state\":\"running\"}}}");
+
+        SubscriptionCli.State state = new HostRunnerSubscription(new HostRunnerClient(socket, json, GRACE))
+                .startUpdate();
+
+        assertThat(state).isEqualTo(new SubscriptionCli.State(null, null, null, new SubscriptionCli.Update(
+                SubscriptionCli.UpdateState.RUNNING, null, null, null, null)));
+        assertThat(received.get(5, TimeUnit.SECONDS)).contains("\"operation\":\"update\"");
+    }
+
+    @Test
+    void aRunnerWithoutMaintenanceSupportIsReportedAsAFailure() throws Exception {
+        Path socket = runner(request -> "{\"protocol\":1,\"status\":\"rejected\",\"message\":\"unknown fields\"}");
+
+        assertThatThrownBy(() -> new HostRunnerSubscription(new HostRunnerClient(socket, json, GRACE)).state())
+                .isInstanceOf(ModelCallException.class).hasMessageContaining("unknown fields");
     }
 
     @Test
