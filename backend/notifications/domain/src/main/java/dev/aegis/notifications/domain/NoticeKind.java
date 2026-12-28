@@ -17,7 +17,8 @@ public enum NoticeKind {
     REVIEW_ITEM(Placement.REVIEW_CARD),
     JOB_STALE(Placement.MESSAGE),
     BACKUP_FAILED(Placement.MESSAGE),
-    DISK_SPACE_LOW(Placement.MESSAGE);
+    DISK_SPACE_LOW(Placement.MESSAGE),
+    AI_LOGIN_EXPIRING(Placement.MESSAGE);
 
     /**
      * Where a notice appears. A {@code REVIEW_CARD} notice announces a review card that the inbox shows itself, so it

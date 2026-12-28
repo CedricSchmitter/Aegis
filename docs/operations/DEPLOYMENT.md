@@ -210,7 +210,7 @@ fixed command line (`--tools ""`, `--restricted`, `--safe-mode`, `--strict-mcp-c
 environment without application secrets or `ANTHROPIC_API_KEY`. It stops the CLI on timeout or when the application
 closes the connection, runs at most two calls at once and logs only model, status, exit code and duration. The unit
 additionally forbids privilege escalation and keeps the system and home directory read-only except the CLI's own
-state. Tools and multi-turn conversations are not supported through this provider; classification needs neither.
+state and installation. Tools and multi-turn conversations are not supported through this provider; classification needs neither.
 
 One-time setup on the VM (the CLI login stays as it is; never copy `~/.claude` or its credentials anywhere):
 
@@ -224,8 +224,21 @@ journalctl -u aegis-claude-runner.service -n 20
 
 `remote-deploy.sh` creates `/srv/aegis/claude-runner`. After a deployment that changes the runner, restart it with
 `sudo systemctl restart aegis-claude-runner.service`. To stop using the subscription, stop and disable the unit;
-the socket disappears and the provider is reported as not configured. If the CLI login expires, runs fail as
-`AUTHENTICATION`; log in again as `aegis-agent` with `claude`.
+the socket disappears and the provider is reported as not configured. When the unit file changes, install it again with
+the commands above and restart the unit.
+
+**Sign-in and updates** ([ADR-0031](../architecture/adr/ADR-0031-subscription-cli-maintenance.md)): Aegis > Status >
+Technical details > Claude subscription shows until when the CLI is signed in and its version. Members get an
+`AI_LOGIN_EXPIRING` notice 14 and 4 days before the end and weekly while signed out; once it has ended, runs fail as
+`AUTHENTICATION`. To renew it, run the command shown there on the owner's PC; signing out first is not necessary:
+
+```powershell
+ssh -t -i $HOME\.ssh\aegis_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME\.ssh\aegis_known_hosts aegis-agent@<aegis-host> "~/.local/bin/claude auth login"
+```
+
+Open the address it prints, sign in and paste the code if one is shown. "Update Claude CLI" in the same place runs
+`claude update` through the runner, for example after a new model was released; `journalctl -u aegis-claude-runner`
+records its result.
 
 Costs recorded for subscription runs are API-equivalent estimates from the reported usage, not charges. The
 subscription has its own limits (`aegis.ai.provider-limits.claude-code`): a daily limit of **50 USD**
@@ -241,8 +254,9 @@ Aegis > Status > Technical details > AI execution shows a **Model** dropdown per
 chat) with the families Opus, Sonnet and Haiku ([ADR-0020](../architecture/adr/ADR-0020-household-model-families.md)).
 The choice applies to both members and to scheduled work from the next run on; running runs keep their model. Until
 someone changes it, every workload uses Sonnet. The Claude API uses the model of the family named in `aegis.ai.models`
-of `application.yml` (on 2026-09-29: `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-4-5`); the subscription
-passes the family alias to `claude -p` and so always uses the newest model of the family that Claude Code offers.
+of `application.yml` (on 2026-12-28: `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-haiku-5-5`); the subscription
+passes the family alias to `claude -p` and so always uses the newest model of the family that the installed Claude Code
+version offers.
 
 When Anthropic releases a new model of a family, replace its entry in `aegis.ai.models`, add its list price to
 `aegis.ai.prices` (keep the predecessor's price for queued runs and retries) and deploy. A catalog model without a

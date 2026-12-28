@@ -7,10 +7,15 @@ headless `claude -p` process with a fixed, locked-down set of flags and answers 
 CLI's exit code and bounded output. The caller cannot add flags: tools, settings, MCP servers, skills and session
 persistence stay disabled. The runner never reads, prints or forwards the CLI login; the CLI uses it itself.
 
+A request with `operation` instead of the call fields maintains the CLI: `status` reports its version, whether it is
+signed in and when the sign-in ends; `update` starts the official `claude update` in the background. Neither takes
+arguments, and account details from the CLI's answer are dropped.
+
 Stops the CLI when its time is up or when the caller closes the connection. Logs only metadata (model, duration,
 exit code), never prompts, outputs or credentials.
 """
 import argparse
+import datetime
 import json
 import os
 import re
@@ -37,6 +42,10 @@ EFFORTS = {"low", "medium", "high", "xhigh", "max"}
 FIELDS = {"protocol", "model", "systemPrompt", "prompt", "jsonSchema", "effort", "maxTurns", "maxOutputTokens",
           "timeoutSeconds"}
 KILL_GRACE_SECONDS = 3
+OPERATIONS = {"status", "update"}
+STATUS_TIMEOUT_SECONDS = 20
+UPDATE_TIMEOUT_SECONDS = 600
+VERSION = re.compile(r"^(\d+\.\d+\.\d+[0-9A-Za-z.\-]{0,40})(?:\s|$)")
 
 
 class Rejected(Exception):
@@ -61,14 +70,31 @@ def _text(request, name, allow_empty):
     return value
 
 
-def validate(raw):
-    """Returns the checked call fields or raises Rejected."""
+def _object(raw):
     try:
         request = json.loads(raw)
     except (ValueError, UnicodeDecodeError) as error:
         raise Rejected("the request is not JSON") from error
     if not isinstance(request, dict):
         raise Rejected("the request must be a JSON object")
+    return request
+
+
+def maintenance_operation(raw):
+    """Returns the requested maintenance operation, or None for a model call."""
+    request = _object(raw)
+    if "operation" not in request:
+        return None
+    if set(request) != {"protocol", "operation"} or request["protocol"] != PROTOCOL:
+        raise Rejected(f"a maintenance request has only protocol {PROTOCOL} and operation")
+    if not isinstance(request["operation"], str) or request["operation"] not in OPERATIONS:
+        raise Rejected("operation must be one of " + ", ".join(sorted(OPERATIONS)))
+    return request["operation"]
+
+
+def validate(raw):
+    """Returns the checked call fields or raises Rejected."""
+    request = _object(raw)
     unknown = set(request) - FIELDS
     if unknown:
         raise Rejected("unknown fields: " + ", ".join(sorted(unknown)))
@@ -201,6 +227,93 @@ def _feed(process, prompt):
             pass
 
 
+def _maintenance_environment():
+    return {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": os.environ.get("HOME", "/nonexistent"),
+            "LANG": "C.UTF-8"}
+
+
+def _now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class Maintenance:
+    """Version, sign-in state and update of the CLI. At most one update runs; its last result is kept in memory."""
+
+    def __init__(self, cli, update_timeout=UPDATE_TIMEOUT_SECONDS):
+        self.cli = cli
+        self.update_timeout = update_timeout
+        self.lock = threading.Lock()
+        self.update = None
+
+    def _run(self, *args, timeout=STATUS_TIMEOUT_SECONDS):
+        """Exit code and standard output, or (None, "") when the CLI could not be run in time."""
+        with tempfile.TemporaryDirectory(prefix="aegis-claude-") as work:
+            output = os.path.join(work, "stdout")
+            try:
+                with open(output, "wb") as stdout:
+                    process = subprocess.Popen([self.cli, *args], cwd=work, env=_maintenance_environment(),
+                                               stdin=subprocess.DEVNULL, stdout=stdout, stderr=subprocess.DEVNULL,
+                                               start_new_session=True)
+                process.wait(timeout)
+            except subprocess.TimeoutExpired:
+                _stop(process)
+                return None, ""
+            except OSError:
+                return None, ""
+            return process.returncode, _read_bounded(output, MAX_STDERR)
+
+    def version(self):
+        code, output = self._run("--version")
+        match = VERSION.match(output.strip()) if code == 0 else None
+        return match.group(1) if match else None
+
+    def login(self):
+        """Only the state and the end of the sign-in; the CLI's answer also names the account."""
+        _, output = self._run("auth", "status")
+        try:
+            answer = json.loads(output)
+        except ValueError:
+            answer = None
+        if not isinstance(answer, dict) or not isinstance(answer.get("loggedIn"), bool):
+            return {"loggedIn": None, "loginExpiresAt": None}
+        expires = answer.get("loginExpiresAt")
+        return {"loggedIn": answer["loggedIn"], "loginExpiresAt": expires if isinstance(expires, str) else None}
+
+    def status(self):
+        if not os.access(self.cli, os.X_OK):
+            return {"status": "cli_unavailable", "message": "the Claude Code CLI is not installed for the runner user"}
+        cli = {"version": self.version(), **self.login()}
+        with self.lock:
+            cli["update"] = dict(self.update) if self.update else None
+        return {"status": "completed", "cli": cli}
+
+    def start_update(self):
+        """Starts an update unless one is running, and reports the state either way."""
+        if not os.access(self.cli, os.X_OK):
+            return self.status()
+        with self.lock:
+            start = self.update is None or self.update["state"] != "running"
+            if start:
+                self.update = {"state": "running", "startedAt": _now(), "finishedAt": None, "fromVersion": None,
+                               "toVersion": None}
+        if start:
+            threading.Thread(target=self._update, daemon=True).start()
+        return self.status()
+
+    def _update(self):
+        before, after, code = None, None, None
+        try:
+            before = self.version()
+            code, _ = self._run("update", timeout=self.update_timeout)
+            after = self.version()
+        finally:
+            state = "succeeded" if code == 0 and after else "failed"
+            with self.lock:
+                self.update = {**self.update, "state": state, "finishedAt": _now(), "fromVersion": before,
+                               "toVersion": after}
+            log(f"update state={state} exit={code} from={before} to={after}")
+
+
 def _read_line(connection):
     data = bytearray()
     while b"\n" not in data:
@@ -220,7 +333,12 @@ class Handler(socketserver.BaseRequestHandler):
         connection.settimeout(30)
         model = "-"
         try:
-            call = validate(_read_line(connection))
+            raw = _read_line(connection)
+            operation = maintenance_operation(raw)
+            if operation is not None:
+                self.maintain(operation, started)
+                return
+            call = validate(raw)
             model = call["model"]
             connection.settimeout(None)
             if not self.server.slots.acquire(blocking=False):
@@ -234,9 +352,20 @@ class Handler(socketserver.BaseRequestHandler):
             response = {"status": "rejected", "message": str(error)}
         except (OSError, UnicodeDecodeError) as error:
             response = {"status": "failed", "message": type(error).__name__}
-        response["protocol"] = PROTOCOL
         log(f"call model={model} status={response['status']} exit={response.get('exitCode', '-')} "
             f"seconds={time.monotonic() - started:.1f}")
+        self.respond(response)
+
+    def maintain(self, operation, started):
+        maintenance = self.server.maintenance
+        response = maintenance.start_update() if operation == "update" else maintenance.status()
+        log(f"maintenance operation={operation} status={response['status']} "
+            f"seconds={time.monotonic() - started:.1f}")
+        self.respond(response)
+
+    def respond(self, response):
+        connection = self.request
+        response["protocol"] = PROTOCOL
         try:
             connection.sendall((json.dumps(response) + "\n").encode("utf-8"))
         except OSError:
@@ -250,6 +379,7 @@ if hasattr(socketserver, "UnixStreamServer"):
 
         def __init__(self, path, cli, max_concurrent):
             self.cli = cli
+            self.maintenance = Maintenance(cli)
             self.slots = threading.BoundedSemaphore(max_concurrent)
             super().__init__(path, Handler)
 

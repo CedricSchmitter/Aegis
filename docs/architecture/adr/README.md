@@ -32,3 +32,4 @@ Accepted decisions, newest last. The rules they build on are in [FOUNDATIONS.md]
 - [ADR-0028](ADR-0028-near-duplicate-hints.md): Near duplicates are hinted from a text fingerprint and never removed
 - [ADR-0029](ADR-0029-daily-export.md): The portable export refreshes itself daily and only when the data changed
 - [ADR-0030](ADR-0030-change-history-and-undo.md): Documents and tasks keep an append-only change history with field-bound undo
+- [ADR-0031](ADR-0031-subscription-cli-maintenance.md): Aegis shows the subscription sign-in and updates its CLI, but never signs in

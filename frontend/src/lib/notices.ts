@@ -75,6 +75,16 @@ function diskSpaceLowText(t: TFunction, params: Record<string, string>, language
   );
 }
 
+/** An AI_LOGIN_EXPIRING notice says how close the end of the Claude sign-in is. */
+function aiLoginText(t: TFunction, params: Record<string, string>, language: string): string {
+  return String(
+    t(`notices.aiLogin.${params.stage}`, {
+      date: formatDate(params.expiresAt, language),
+      defaultValue: t("notices.kind.AI_LOGIN_EXPIRING"),
+    }),
+  );
+}
+
 /**
  * The localized text of a message from its stable kind and parameters. Notices announcing a review card are not
  * listed; the inbox shows their card with {@link reviewTitle}.
@@ -84,6 +94,7 @@ export function noticeText(t: TFunction, notice: NoticeSummary, language: string
   if (notice.kind === "JOB_STALE" && params.job && params.state) return jobStaleText(t, params, language);
   if (notice.kind === "BACKUP_FAILED" && params.state) return backupFailedText(t, params, language);
   if (notice.kind === "DISK_SPACE_LOW" && params.disk) return diskSpaceLowText(t, params, language);
+  if (notice.kind === "AI_LOGIN_EXPIRING" && params.stage) return aiLoginText(t, params, language);
   const values: Record<string, string> = { ...params };
   if (notice.kind === "CONTRACT_CANCELLATION_REMINDER") {
     values.cancellationDeadline = params.cancellationDeadline ? formatDate(params.cancellationDeadline, language) : "";

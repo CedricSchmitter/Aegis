@@ -19,12 +19,14 @@ Restart=on-failure
 RestartSec=5
 
 # The CLI runs without tools; this confinement is the second line of defense: no sudo, read-only system and
-# home except the CLI's own state, private /tmp.
+# home except the CLI's own state and, for `claude update`, its installation; private /tmp.
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/srv/aegis/claude-runner -/home/aegis-agent/.claude -/home/aegis-agent/.claude.json
+ReadWritePaths=/srv/aegis/claude-runner -/home/aegis-agent/.claude -/home/aegis-agent/.claude.json \
+    -/home/aegis-agent/.local/bin -/home/aegis-agent/.local/share/claude -/home/aegis-agent/.local/state/claude \
+    -/home/aegis-agent/.cache/claude
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectKernelLogs=yes

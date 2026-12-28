@@ -69,7 +69,7 @@ class AiModelChoiceIT extends PostgresIT {
         assertThat(chosen.status()).as(chosen.body()).isEqualTo(200);
         JsonNode review = workload(anna.json(chosen), "DOCUMENT_REVIEW");
         assertThat(review.path("family").asText()).isEqualTo("opus");
-        assertThat(review.path("model").asText()).isEqualTo("claude-opus-5-5");
+        assertThat(review.path("model").asText()).isEqualTo("claude-opus-5-6");
         assertThat(review.path("choiceVersion").asLong()).isEqualTo(1);
         assertThat(review.path("choiceChangedBy").asText())
                 .isEqualTo(members.findCredentials(ANNA).orElseThrow().id().value().toString());
@@ -87,10 +87,20 @@ class AiModelChoiceIT extends PostgresIT {
         ApiClient.Response checks = ben.postJson("/api/ai/connection-checks", null);
         assertThat(checks.status()).as(checks.body()).isEqualTo(202);
         assertThat(ben.json(checks)).extracting(check -> check.path("model").asText())
-                .containsExactlyInAnyOrder(ControlledModelGateway.MODEL, "claude-opus-5-5");
+                .containsExactlyInAnyOrder(ControlledModelGateway.MODEL, "claude-opus-5-6");
         await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> assertThat(model.requests)
                 .extracting(request -> request.model())
-                .containsExactlyInAnyOrder(ControlledModelGateway.MODEL, "claude-opus-5-5"));
+                .containsExactlyInAnyOrder(ControlledModelGateway.MODEL, "claude-opus-5-6"));
+    }
+
+    @Test
+    void withoutAHostRunnerTheSubscriptionIsNotConfiguredAndNothingIsUpdated() {
+        ApiClient anna = loggedIn(ANNA);
+
+        assertThat(anna.json(anna.get("/api/ai/subscription")).path("state").asText()).isEqualTo("NOT_CONFIGURED");
+        ApiClient.Response update = anna.postJson("/api/ai/subscription/update", null);
+        assertThat(update.status()).as(update.body()).isEqualTo(202);
+        assertThat(anna.json(update).path("update").isNull()).isTrue();
     }
 
     @Test
@@ -98,7 +108,7 @@ class AiModelChoiceIT extends PostgresIT {
         ApiClient anna = loggedIn(ANNA);
 
         for (Map.Entry<String, String> invalid : Map.of(
-                REVIEW, "{\"family\":\"claude-opus-5-5\",\"expectedVersion\":0}",
+                REVIEW, "{\"family\":\"claude-opus-5-6\",\"expectedVersion\":0}",
                 "/api/ai/workloads/CONNECTION_CHECK/model", "{\"family\":\"opus\",\"expectedVersion\":0}",
                 "/api/ai/workloads/SHOPPING/model", "{\"family\":\"opus\",\"expectedVersion\":0}").entrySet()) {
             ApiClient.Response response = anna.putJson(invalid.getKey(), invalid.getValue());

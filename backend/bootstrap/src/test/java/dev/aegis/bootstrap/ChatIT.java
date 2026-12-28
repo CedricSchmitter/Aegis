@@ -312,14 +312,14 @@ class ChatIT extends PostgresIT {
                 question(conversation, UUID.randomUUID(), "Und welche nicht?")).status()).isEqualTo(201);
         JsonNode second = awaitTurn(anna, conversation, 1, "ANSWERED");
 
-        assertThat(model.requests).extracting(ModelRequest::model).containsExactly("claude-opus-5-5",
+        assertThat(model.requests).extracting(ModelRequest::model).containsExactly("claude-opus-5-6",
                 ControlledModelGateway.MODEL);
         assertThat(first.path("family").asText()).isEqualTo("opus");
         assertThat(second.path("family").asText()).isEqualTo("sonnet");
         assertThat(anna.json(anna.get("/api/chat/conversations")).path("defaultFamily").asText())
                 .isEqualTo("sonnet");
         ApiClient.Response unknown = anna.postJson("/api/chat/conversations", question(UUID.randomUUID(),
-                UUID.randomUUID(), "Welche Verträge?").replace("}", ",\"family\":\"claude-opus-5-5\"}"));
+                UUID.randomUUID(), "Welche Verträge?").replace("}", ",\"family\":\"claude-opus-5-6\"}"));
         assertThat(unknown.status()).isEqualTo(400);
         assertThat(unknown.body()).contains("ai.model.unknownFamily");
     }

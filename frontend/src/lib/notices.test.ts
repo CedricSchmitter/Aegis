@@ -74,9 +74,18 @@ describe("noticeText", () => {
     // Card notices are shown as their card and the archived notice is retired.
     for (const catalog of [de, en]) {
       expect(Object.keys(catalog.notices.kind).sort()).toEqual(
-        ["BACKUP_FAILED", "CONTRACT_CANCELLATION_REMINDER", "DISK_SPACE_LOW", "JOB_STALE", "TASK_ASSIGNED", "TASK_COMPLETED"],
+        ["AI_LOGIN_EXPIRING", "BACKUP_FAILED", "CONTRACT_CANCELLATION_REMINDER", "DISK_SPACE_LOW", "JOB_STALE", "TASK_ASSIGNED", "TASK_COMPLETED"],
       );
     }
+  });
+
+  it("says when the Claude sign-in ends and that a signed-out CLI needs a new sign-in", () => {
+    const due = notice("AI_LOGIN_EXPIRING", { stage: "DUE", expiresAt: "2027-01-09T06:24:58Z" });
+    expect(noticeText(german, due, "de")).toContain("09.01.2027");
+    expect(noticeText(english, due, "en")).toContain("9 Jan 2027");
+    const signedOut = notice("AI_LOGIN_EXPIRING", { stage: "SIGNED_OUT" });
+    expect(noticeText(german, signedOut, "de")).toContain("abgelaufen");
+    expect(noticeText(english, notice("AI_LOGIN_EXPIRING", { stage: "LATER" }), "en")).toBe(en.notices.kind.AI_LOGIN_EXPIRING);
   });
 
   it("still formats the dates of cancellation reminders", () => {

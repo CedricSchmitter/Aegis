@@ -168,6 +168,9 @@ whose own cost budget is used up, or a daily limit too small for a single call, 
 These limits are defaults: on the status page the household can set a daily limit and a session limit (the budget of
 one question, classification or review) for each workload, which then replace the configured ones for that workload
 ([ADR-0027](architecture/adr/ADR-0027-household-cost-limits-per-workload.md)).
+For the subscription, the status page shows until when the Claude CLI is signed in and which command renews it, and a
+button updates the CLI so that new models become available; members are reminded 14 and 4 days before the sign-in ends
+([ADR-0031](architecture/adr/ADR-0031-subscription-cli-maintenance.md)).
 Both members can use the shared server-side API connection; the subscription fallback serves only the members listed
 in `AEGIS_AI_SUBSCRIPTION_MEMBERS`. Without either, AI is not configured. See
 [API setup](operations/DEPLOYMENT.md#claude-api) and

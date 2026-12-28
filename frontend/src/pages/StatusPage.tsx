@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { ExportSummary, SystemStatus, VersionResponse } from "../api/types";
 import { AiSection } from "../components/AiSection";
+import { SubscriptionSection } from "../components/SubscriptionSection";
 import { BigTitle, EmptyState, ErrorBox, InfoBox, Loading, StateWord } from "../components/common";
 import { StatusOverview } from "../components/status/StatusOverview";
 import { StorageSection } from "../components/StorageSection";
@@ -53,6 +54,7 @@ export function StatusPage() {
               <StorageSection storage={status.storage} />
               <Jobs jobs={status.jobs} />
               <AiSection />
+              <SubscriptionSection />
               <Exports exports={exports} onCreated={load} onError={setError} />
               {version && (
                 <p className="font-mono text-xs text-text-4">{t("status.version", { commit: version.commit, time: version.buildTime })}</p>

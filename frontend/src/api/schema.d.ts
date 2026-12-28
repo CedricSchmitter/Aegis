@@ -106,6 +106,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Version and sign-in state of the subscription's Claude CLI */
+        get: operations["aiSubscription"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/subscription/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the update of the subscription's Claude CLI
+         * @description Runs in the background; a running update is not started twice. Its progress and result are part of the subscription state.
+         */
+        post: operations["updateAiCli"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/workloads/{workload}/limits": {
         parameters: {
             query?: never;
@@ -2080,6 +2117,16 @@ export interface components {
             movedDocuments: number;
             path: string[];
         };
+        AiCliUpdateDto: {
+            /** Format: date-time */
+            finishedAt?: string | null;
+            fromVersion?: string | null;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** @enum {string} */
+            state: "RUNNING" | "SUCCEEDED" | "FAILED";
+            toVersion?: string | null;
+        };
         AiOverviewDto: {
             configured: boolean;
             currency: string;
@@ -2102,6 +2149,19 @@ export interface components {
             kind: string;
             /** Format: int64 */
             version: number;
+        };
+        AiSubscriptionDto: {
+            /**
+             * Format: date-time
+             * @description Latest end of the sign-in; the provider may end it a few days earlier
+             */
+            loginExpiresAt?: string | null;
+            /** @enum {string|null} */
+            renewal?: "NOT_DUE" | "DUE" | "URGENT" | null;
+            /** @enum {string} */
+            state: "NOT_CONFIGURED" | "UNAVAILABLE" | "SIGNED_IN" | "SIGNED_OUT";
+            update?: components["schemas"]["AiCliUpdateDto"];
+            version?: string | null;
         };
         AliasesRequest: {
             aliases: string[];
@@ -3675,6 +3735,46 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RunDto"];
+                };
+            };
+        };
+    };
+    aiSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AiSubscriptionDto"];
+                };
+            };
+        };
+    };
+    updateAiCli: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AiSubscriptionDto"];
                 };
             };
         };

@@ -5,6 +5,7 @@ import dev.aegis.assistant.application.api.ModelOptionView;
 import dev.aegis.assistant.application.api.RunView;
 import dev.aegis.assistant.application.api.SourceVersion;
 import dev.aegis.assistant.application.api.StepView;
+import dev.aegis.assistant.application.api.SubscriptionView;
 import dev.aegis.assistant.application.api.WorkloadView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
@@ -21,6 +22,30 @@ public final class AiDtos {
     public record SourceDto(String kind, String id, long version) {
         static SourceDto from(SourceVersion source) {
             return new SourceDto(source.kind(), source.id(), source.version());
+        }
+    }
+
+    @Schema(name = "AiSubscriptionDto")
+    public record SubscriptionDto(
+            @Schema(allowableValues = {"NOT_CONFIGURED", "UNAVAILABLE", "SIGNED_IN", "SIGNED_OUT"}) String state,
+            @Schema(nullable = true) String version,
+            @Schema(nullable = true, description = "Latest end of the sign-in; the provider may end it a few days "
+                    + "earlier") Instant loginExpiresAt,
+            @Schema(nullable = true, allowableValues = {"NOT_DUE", "DUE", "URGENT"}) String renewal,
+            @Schema(nullable = true) CliUpdateDto update) {
+        static SubscriptionDto from(SubscriptionView view) {
+            return new SubscriptionDto(view.state(), view.version(), view.loginExpiresAt(), view.renewal(),
+                    view.update() == null ? null : CliUpdateDto.from(view.update()));
+        }
+    }
+
+    @Schema(name = "AiCliUpdateDto")
+    public record CliUpdateDto(@Schema(allowableValues = {"RUNNING", "SUCCEEDED", "FAILED"}) String state,
+            @Schema(nullable = true) Instant startedAt, @Schema(nullable = true) Instant finishedAt,
+            @Schema(nullable = true) String fromVersion, @Schema(nullable = true) String toVersion) {
+        static CliUpdateDto from(SubscriptionView.UpdateView update) {
+            return new CliUpdateDto(update.state(), update.startedAt(), update.finishedAt(), update.fromVersion(),
+                    update.toVersion());
         }
     }
 

@@ -56,6 +56,30 @@
         "required" : [ "createdFolders", "document", "folderId", "movedDocuments", "path" ],
         "type" : "object"
       },
+      "AiCliUpdateDto" : {
+        "properties" : {
+          "finishedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "fromVersion" : {
+            "type" : [ "string", "null" ]
+          },
+          "startedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "state" : {
+            "enum" : [ "RUNNING", "SUCCEEDED", "FAILED" ],
+            "type" : "string"
+          },
+          "toVersion" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "state" ],
+        "type" : "object"
+      },
       "AiOverviewDto" : {
         "properties" : {
           "configured" : {
@@ -115,6 +139,32 @@
           }
         },
         "required" : [ "id", "kind", "version" ],
+        "type" : "object"
+      },
+      "AiSubscriptionDto" : {
+        "properties" : {
+          "loginExpiresAt" : {
+            "description" : "Latest end of the sign-in; the provider may end it a few days earlier",
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "renewal" : {
+            "enum" : [ "NOT_DUE", "DUE", "URGENT" ],
+            "type" : [ "string", "null" ]
+          },
+          "state" : {
+            "enum" : [ "NOT_CONFIGURED", "UNAVAILABLE", "SIGNED_IN", "SIGNED_OUT" ],
+            "type" : "string"
+          },
+          "update" : {
+            "$ref" : "#/components/schemas/AiCliUpdateDto",
+            "type" : "null"
+          },
+          "version" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "state" ],
         "type" : "object"
       },
       "AliasesRequest" : {
@@ -4085,6 +4135,45 @@
           }
         },
         "summary" : "Start a new run for the work of a failed or cancelled run",
+        "tags" : [ "ai" ]
+      }
+    },
+    "/api/ai/subscription" : {
+      "get" : {
+        "operationId" : "aiSubscription",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AiSubscriptionDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Version and sign-in state of the subscription's Claude CLI",
+        "tags" : [ "ai" ]
+      }
+    },
+    "/api/ai/subscription/update" : {
+      "post" : {
+        "description" : "Runs in the background; a running update is not started twice. Its progress and result are part of the subscription state.",
+        "operationId" : "updateAiCli",
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AiSubscriptionDto"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Start the update of the subscription's Claude CLI",
         "tags" : [ "ai" ]
       }
     },
