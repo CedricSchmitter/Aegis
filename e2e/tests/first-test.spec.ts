@@ -259,8 +259,13 @@ test.describe("first runnable test", () => {
     await expect(page.getByTestId("check-backup")).toContainText("Es ist kein externes Backup eingerichtet.");
     await expect(page.getByTestId("check-backup").locator("[data-state]")).toHaveAttribute("data-state", "CHECK_PROBLEM");
     await expect(page.getByTestId("check-storage").locator("[data-state]")).toHaveAttribute("data-state", /^CHECK_(OK|PROBLEM)$/);
+    // The daily export is always listed: not checked on a fresh stack, or OK if the suite runs past 02:30 (ADR-0029).
+    const exportCheck = page.getByTestId("check-export");
+    await expect(exportCheck).toContainText("Täglicher Export");
+    await expect(exportCheck).toContainText(/hat noch nicht stattgefunden|Aktuell\. Neuester Export/);
+    await expect(exportCheck.locator("[data-state]")).toHaveAttribute("data-state", /^CHECK_(UNCHECKED|OK)$/);
     // Integrations that are not set up are not listed: no calendar, mail, push or Telegram, and no AI without credentials.
-    for (const area of ["calendar", "mail", "webPush", "telegram", "export", "ai"]) {
+    for (const area of ["calendar", "mail", "webPush", "telegram", "ai"]) {
       await expect(page.getByTestId(`check-${area}`)).toHaveCount(0);
     }
     await expect(overview).not.toContainText("Nicht eingerichtet");
